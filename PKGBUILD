@@ -53,7 +53,7 @@ depends=(
 	python-aiohttp
 	python-aiofiles
 	python-async-lru
-	python-passlib
+	"python-passlib>=1.9.5-1"
 	python-bcrypt
 	python-pyotp
 	python-qrcode
