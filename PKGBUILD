@@ -67,7 +67,7 @@ depends=(
 	python-dbus
 	python-dbus-next
 	python-pygments
-	"python-pyghmi>=1.6.0-2"
+	"python-pyghmi>=1.6.20"
 	python-pam
 	python-pillow
 	python-xlib
