@@ -90,7 +90,10 @@ class IpmiServer(BaseIpmiServer):  # pylint: disable=too-many-instance-attribute
         logger.info("Listening IPMI on UPD [%s]:%d ...", self.__host, self.__port)
         try:
             while True:
-                IpmiSession.wait_for_rsp(self.__timeout)
+                try:
+                    IpmiSession.wait_for_rsp(self.__timeout)
+                except Exception:
+                    logger.exception("Unhandled IPMI listener exception")
         except KeyboardInterrupt:
             raise SystemExit("Interrupted by Ctrl+C")
         finally:
