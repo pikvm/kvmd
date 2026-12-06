@@ -166,34 +166,39 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         return b"G0([1-8])gA"
 
     def __gen_channel_switch_cmd(self, channel: int) -> bytes:
-        if self.__protocol == 1:
-            return f"SW{channel}\r\nAG{channel:02d}gA".encode()
-        if self.__protocol == 2:
-            return f"G{channel:02d}gA\x00".encode()
-        return f"SW{channel}\r\n".encode()
-
-    def __recv_channel(self, tty: serial.Serial, data: bytes) -> tuple[(int | None), bytes]:
-        channel: (int | None) = None
-        if tty.in_waiting:
-            data += tty.read_all()
-            found = list(re.finditer(self.__gen_channel_switch_response(), data))
-            if found:
-                last = found[-1]
-                try:
-                    channel = int(last[1]) - 1
-                except ValueError:
-                    channel = None
-                data = data[last.end(0):]
-        return (channel, data)
-
-    def __send_channel(self, tty: serial.Serial, channel: int) -> None:
         if self.__protocol == 3:
             # Protocol 3 = xh_hk4401-compatible device with 8 ports
             assert 0 <= channel <= 7
         else:
             assert 0 <= channel <= 3
 
-        tty.write(self.__gen_channel_switch_cmd(channel + 1))
+        port = channel + 1
+        if self.__protocol == 1:
+            return f"SW{port}\r\nAG{port:02d}gA".encode()
+        if self.__protocol == 2:
+            return f"G{port:02d}gA\x00".encode()
+        return f"SW{port}\r\n".encode()
+
+    def __parse_channel_response(self, data: bytes) -> tuple[(int | None), bytes]:
+        channel: (int | None) = None
+
+        found = list(re.finditer(self.__gen_channel_switch_response(), data))
+        if found:
+            last = found[-1]
+            try:
+                channel = int(last[1]) - 1
+            except ValueError:
+                pass
+            data = data[last.end(0):]
+        return (channel, data)
+
+    def __recv_channel(self, tty: serial.Serial, data: bytes) -> tuple[(int | None), bytes]:
+        if tty.in_waiting:
+            data += tty.read_all()
+        return self.__parse_channel_response(data)
+
+    def __send_channel(self, tty: serial.Serial, channel: int) -> None:
+        tty.write(self.__gen_channel_switch_cmd(channel))
         tty.flush()
 
     def __str__(self) -> str:
