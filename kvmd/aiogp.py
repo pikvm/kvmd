@@ -25,7 +25,11 @@ import threading
 import dataclasses
 import typing
 
+from typing import Callable
+
 import gpiod
+
+from .logging import get_logger
 
 from . import aiotools
 
@@ -35,6 +39,7 @@ from . import aiotools
 class AioReaderPinParams:
     inverted: bool
     debounce: float
+    on_change: (Callable[[], None] | None) = None
 
 
 class AioReader:  # pylint: disable=too-many-instance-attributes
@@ -93,6 +98,7 @@ class AioReader:  # pylint: disable=too-many-instance-attributes
                     debounce=self.__pins[pin].debounce,
                     notifier=self.__notifier,
                     loop=self.__loop,
+                    on_change=self.__pins[pin].on_change,
                 )
                 for (pin, value) in zip(pins, line_req.get_values(pins))
             }
@@ -130,12 +136,14 @@ class _DebouncedValue:
         debounce: float,
         notifier: aiotools.AioNotifier,
         loop: asyncio.AbstractEventLoop,
+        on_change: (Callable[[], None] | None)=None,
     ) -> None:
 
         self.__value = initial
         self.__debounce = debounce
         self.__notifier = notifier
         self.__loop = loop
+        self.__on_change = on_change
 
         self.__queue: "asyncio.Queue[bool]" = asyncio.Queue()  # type: ignore
         self.__task = asyncio.run_coroutine_threadsafe(self.__consumer_task_loop(), loop)
@@ -160,4 +168,9 @@ class _DebouncedValue:
             if self.__value != value:
                 self.__value = value
                 self.__notifier.notify()
+                if self.__on_change is not None:
+                    try:
+                        self.__on_change()
+                    except Exception:
+                        get_logger(0).exception("Unhandled exception in GPIO on_change callback")
             await asyncio.sleep(self.__debounce)

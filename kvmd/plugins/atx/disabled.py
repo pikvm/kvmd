@@ -53,6 +53,8 @@ class Plugin(BaseAtx):
             "leds": {
                 "power": False,
                 "hdd": False,
+                "power_blink": False,
+                "power_blink_regular": False,
             },
         }
 

@@ -22,6 +22,8 @@
 
 import asyncio
 import copy
+import dataclasses
+import time
 
 from typing import Final
 from typing import AsyncGenerator
@@ -47,6 +49,38 @@ from . import BaseAtx
 
 
 # =====
+_BLINK_MAX_PHASE_NS = 3_000_000_000  # The longest observed ON or OFF phase, also the lifetime of the flags
+_BLINK_TOLERANCE_NS = 100_000_000  # The max difference between two observed phases of the same kind
+_BLINK_NOTIFY_DELAY = 3.1  # Seconds, wakes up poll_state() a bit after the flags have expired
+
+
+@dataclasses.dataclass(frozen=True)
+class _PowerBlink:
+    edges:    tuple[int, ...]
+    blink:    bool
+    regular:  bool
+    deadline: int
+
+    @classmethod
+    def make(cls, prev: "_PowerBlink | None", now: int) -> "_PowerBlink":
+        edges: tuple[int, ...] = ()
+        if prev is not None and 0 < now - prev.edges[-1] <= _BLINK_MAX_PHASE_NS:
+            edges = prev.edges[-4:]
+        edges = (*edges, now)
+        phases = [end - begin for (begin, end) in zip(edges, edges[1:])]
+        return cls(
+            edges=edges,
+            blink=(len(edges) >= 3),
+            regular=(
+                len(phases) == 4
+                and abs(phases[0] - phases[2]) <= _BLINK_TOLERANCE_NS
+                and abs(phases[1] - phases[3]) <= _BLINK_TOLERANCE_NS
+            ),
+            deadline=(now + _BLINK_MAX_PHASE_NS),
+        )
+
+
+# =====
 class Plugin(BaseAtx):  # pylint: disable=too-many-instance-attributes
     def __init__(self, c: Section) -> None:
         super().__init__(c)
@@ -67,13 +101,15 @@ class Plugin(BaseAtx):  # pylint: disable=too-many-instance-attributes
 
         self.__line_req: (gpiod.LineRequest | None) = None
 
+        self.__power_blink: (_PowerBlink | None) = None
+
         self.__reader = aiogp.AioReader(
             path=self.__device_path,
             consumer="kvmd::atx",
-            pins={
+            pins=self.__hook_power_led({
                 c.power_led_pin: aiogp.AioReaderPinParams(c.power_led_inverted, c.power_led_debounce),
                 c.hdd_led_pin: aiogp.AioReaderPinParams(c.hdd_led_inverted, c.hdd_led_debounce),
-            },
+            }),
             notifier=self.__notifier,
         )
 
@@ -112,6 +148,7 @@ class Plugin(BaseAtx):  # pylint: disable=too-many-instance-attributes
     async def get_state(self) -> dict:
         power_busy = self.__power_region.is_busy()
         reset_busy = self.__reset_region.is_busy()
+        (power_blink, power_blink_regular) = self.__get_power_blink()
         return {
             "enabled": True,
             "busy": (power_busy or reset_busy),
@@ -122,6 +159,8 @@ class Plugin(BaseAtx):  # pylint: disable=too-many-instance-attributes
             "leds": {
                 "power": self.__reader.get(self.__power_led_pin),
                 "hdd": self.__reader.get(self.__hdd_led_pin),
+                "power_blink": power_blink,
+                "power_blink_regular": power_blink_regular,
             },
         }
 
@@ -203,3 +242,23 @@ class Plugin(BaseAtx):  # pylint: disable=too-many-instance-attributes
             self.__line_req.set_value(pin, gpiod.line.Value(False))
             await asyncio.sleep(1)
         get_logger(0).info("Clicked ATX button %r", name)
+
+    def __hook_power_led(self, pins: dict[int, aiogp.AioReaderPinParams]) -> dict[int, aiogp.AioReaderPinParams]:
+        # If the HDD LED shares the pin, its params win as before, so hook the params actually used
+        pin = self.__power_led_pin
+        return {**pins, pin: dataclasses.replace(pins[pin], on_change=self.__on_power_led_change)}
+
+    def __on_power_led_change(self) -> None:
+        # Drop the state first: if anything below fails, neither stale nor wrong flags can be reported.
+        # The power LED change itself has already been notified by aiogp.
+        prev = self.__power_blink
+        self.__power_blink = None
+        blink = _PowerBlink.make(prev, time.monotonic_ns())
+        asyncio.get_running_loop().call_later(_BLINK_NOTIFY_DELAY, self.__notifier.notify)
+        self.__power_blink = blink
+
+    def __get_power_blink(self) -> tuple[bool, bool]:
+        blink = self.__power_blink
+        if blink is None or not blink.blink or time.monotonic_ns() > blink.deadline:
+            return (False, False)
+        return (True, blink.regular)
