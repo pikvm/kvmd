@@ -78,12 +78,12 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
             "device":       Option("",    type=valid_abs_path),
             "speed":        Option(19200, type=valid_tty_speed),
             "read_timeout": Option(2.0,   type=valid_float_f01),
-            "protocol":     Option(1,     type=valid_number.mk(min=1, max=2)),
+            "protocol":     Option(1,     type=valid_number.mk(min=1, max=3)),
         }
 
     @classmethod
     def get_pin_validator(cls) -> Callable[[Any], Any]:
-        return valid_number.mk(min=0, max=3, name="XH-HK4401 channel")
+        return valid_number.mk(min=0, max=7, name="XH-HK4401 channel")
 
     async def prepare(self) -> None:
         self.__proc.start()
@@ -158,23 +158,42 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
     def __get_serial(self) -> serial.Serial:
         return serial.Serial(self.__device_path, self.__speed, timeout=self.__read_timeout)
 
+    def __gen_channel_switch_response(self) -> bytes:
+        if self.__protocol == 1:
+            return b"AG0([1-4])gA"
+        if self.__protocol == 2:
+            return b"G0([1-4])gA\x00"
+        return b"G0([1-8])gA"
+
+    def __gen_channel_switch_cmd(self, channel: int) -> bytes:
+        if self.__protocol == 1:
+            return f"SW{channel}\r\nAG{channel:02d}gA".encode()
+        if self.__protocol == 2:
+            return f"G{channel:02d}gA\x00".encode()
+        return f"SW{channel}\r\n".encode()
+
     def __recv_channel(self, tty: serial.Serial, data: bytes) -> tuple[(int | None), bytes]:
         channel: (int | None) = None
         if tty.in_waiting:
             data += tty.read_all()
-            found = re.findall((b"AG0[1-4]gA" if self.__protocol == 1 else b"G0[1-4]gA\x00"), data)
+            found = list(re.finditer(self.__gen_channel_switch_response(), data))
             if found:
+                last = found[-1]
                 try:
-                    channel = int(found[-1][2:4] if self.__protocol == 1 else found[-1][1:3]) - 1
-                except Exception:
+                    channel = int(last[1]) - 1
+                except ValueError:
                     channel = None
-            data = data[-12:]
+                data = data[last.end(0):]
         return (channel, data)
 
     def __send_channel(self, tty: serial.Serial, channel: int) -> None:
-        assert 0 <= channel <= 3
-        cmd = ("SW{port}\r\nAG{port:02d}gA" if self.__protocol == 1 else "G{port:02d}gA\x00")
-        tty.write(cmd.format(port=(channel + 1)).encode())
+        if self.__protocol == 3:
+            # Protocol 3 = xh_hk4401-compatible device with 8 ports
+            assert 0 <= channel <= 7
+        else:
+            assert 0 <= channel <= 3
+
+        tty.write(self.__gen_channel_switch_cmd(channel + 1))
         tty.flush()
 
     def __str__(self) -> str:
