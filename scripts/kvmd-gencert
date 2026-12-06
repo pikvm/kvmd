@@ -46,7 +46,7 @@ path="/etc/kvmd/$target/ssl"
 set -x
 
 mkdir -p "$path"
-rm -f "$path"/*
+rm -f "${path:?}"/*
 cd "$path"
 
 # XXX: Why ECC?
