@@ -40,6 +40,7 @@ from aiohttp.web import Request
 from aiohttp.web import Response
 from aiohttp.web import StreamResponse
 from aiohttp.web import WebSocketResponse
+from aiohttp.web import HTTPFound
 from aiohttp.web import WSMsgType
 from aiohttp.web import Application
 from aiohttp.web import AccessLogger
@@ -161,14 +162,24 @@ def _get_exposed_ws(obj: object) -> list[WsExposed]:
 
 
 # =====
+def set_cookies(
+    resp: (Response | HTTPFound),
+    cookies: dict[str, str],
+    lax: bool=False,
+) -> None:
+
+    samesite = ("Lax" if lax else "Strict")
+    for (key, value) in cookies.items():
+        resp.set_cookie(key, value, httponly=True, samesite=samesite)
+
+
 def make_json_response(
     result: (dict | None)=None,
     status: int=200,
-    set_cookies: (dict[str, str] | None)=None,
     wrap_result: bool=True,
 ) -> Response:
 
-    resp = Response(
+    return Response(
         text=json.dumps(({
             "ok": (status == 200),
             "result": (result or {}),
@@ -176,10 +187,6 @@ def make_json_response(
         status=status,
         content_type="application/json",
     )
-    if set_cookies:
-        for (key, value) in set_cookies.items():
-            resp.set_cookie(key, value, httponly=True, samesite="Strict")
-    return resp
 
 
 def make_json_exception(ex: Exception, status: (int | None)=None) -> Response:
