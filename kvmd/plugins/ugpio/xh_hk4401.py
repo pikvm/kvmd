@@ -158,31 +158,18 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
     def __get_serial(self) -> serial.Serial:
         return serial.Serial(self.__device_path, self.__speed, timeout=self.__read_timeout)
 
-    def __gen_channel_switch_response(self) -> bytes:
-        if self.__protocol == 1:
-            return b"AG0([1-4])gA"
-        if self.__protocol == 2:
-            return b"G0([1-4])gA\x00"
-        return b"G0([1-8])gA"
-
-    def __gen_channel_switch_cmd(self, channel: int) -> bytes:
-        if self.__protocol == 3:
-            # Protocol 3 = xh_hk4401-compatible device with 8 ports
-            assert 0 <= channel <= 7
-        else:
-            assert 0 <= channel <= 3
-
-        port = channel + 1
-        if self.__protocol == 1:
-            return f"SW{port}\r\nAG{port:02d}gA".encode()
-        if self.__protocol == 2:
-            return f"G{port:02d}gA\x00".encode()
-        return f"SW{port}\r\n".encode()
-
-    def __parse_channel_response(self, data: bytes) -> tuple[(int | None), bytes]:
+    def __recv_channel(self, tty: serial.Serial, data: bytes) -> tuple[(int | None), bytes]:
         channel: (int | None) = None
-
-        found = list(re.finditer(self.__gen_channel_switch_response(), data))
+        if tty.in_waiting:
+            data += tty.read_all()
+        match self.__protocol:
+            case 1:
+                pattern = b"AG0([1-8])gA"
+            case 2:
+                pattern = b"G0([1-8])gA\x00"
+            case _:
+                pattern = b"G0([1-8])gA"
+        found = list(re.finditer(pattern, data))
         if found:
             last = found[-1]
             try:
@@ -192,13 +179,17 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
             data = data[last.end(0):]
         return (channel, data)
 
-    def __recv_channel(self, tty: serial.Serial, data: bytes) -> tuple[(int | None), bytes]:
-        if tty.in_waiting:
-            data += tty.read_all()
-        return self.__parse_channel_response(data)
-
     def __send_channel(self, tty: serial.Serial, channel: int) -> None:
-        tty.write(self.__gen_channel_switch_cmd(channel))
+        assert 0 <= channel <= 7
+        channel += 1
+        match self.__protocol:
+            case 1:
+                msg = f"SW{channel}\r\nAG{channel:02d}gA"
+            case 2:
+                msg = f"G{channel:02d}gA\x00"
+            case _:
+                msg = f"SW{channel}\r\n"
+        tty.write(msg.encode())
         tty.flush()
 
     def __str__(self) -> str:
