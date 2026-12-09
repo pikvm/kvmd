@@ -26,9 +26,10 @@ doctype html
 	var root_prefix = "./"
 
 	title = ""
-	main_js = ""
 	body_class = ""
 	css_list = []
+	js_list = []
+	main_js = ""
 
 
 block vars
@@ -58,6 +59,8 @@ html(lang="en")
 
 		each name in ["vars", "main"].concat(css_list).concat(["user"])
 			link(rel="stylesheet" href=`${css_dir}/${name}.css`)
+		each name in ["vars", "bb", "tools"].concat(js_list).concat(main_js ? [main_js] : [])
+			link(rel="modulepreload" href=`${js_dir}/${name}.js`)
 
 		block head
 

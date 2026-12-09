@@ -5,7 +5,6 @@ append vars
 	-
 		root_prefix = "../"
 		title = "PiKVM Session"
-		main_js = "kvm/main"
 		body_class = "body-no-select"
 		css_list.push(
 			"navbar", "window", "modal", "led", "slider",
@@ -13,6 +12,15 @@ append vars
 			"kvm/stream", "kvm/msd",
 			"kvm/system", "kvm/keyboard", "kvm/about"
 		)
+		js_list.push(
+			"wm", "keypad",
+			"kvm/session", "kvm/info", "kvm/recorder", "kvm/hid", "kvm/paste",
+			"kvm/atx", "kvm/msd", "kvm/stream", "kvm/gpio", "kvm/ocr",
+			"kvm/switch", "kvm/keyboard", "kvm/mouse", "kvm/clipboard",
+			"kvm/stream_janus", "kvm/stream_media", "kvm/stream_mjpeg", "kvm/vu",
+			"kvm/janus", "kvm/adapter"
+		)
+		main_js = "kvm/main"
 
 
 block head
