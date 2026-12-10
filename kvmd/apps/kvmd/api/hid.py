@@ -336,3 +336,8 @@ class HidApi:
         delta_y = valid_hid_mouse_delta(req.query.get("delta_y"))
         handler(delta_x, delta_y)
         return make_json_response()
+
+    @exposed_http("POST", "/hid/events/send_mouse_jiggle")
+    async def __events_send_mouse_jiggle_handler(self, _: Request) -> Response:
+        await self.__hid.send_mouse_jiggle()
+        return make_json_response()

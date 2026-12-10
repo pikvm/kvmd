@@ -66,8 +66,8 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         self.__protocol:     Final[int]   = c.protocol  # https://github.com/pikvm/kvmd/pull/158
 
         self.__ctl_q: aiomulti.AioMpQueue[int] = aiomulti.AioMpQueue()
-        self.__channel_q: aiomulti.AioMpQueue[int | None] = aiomulti.AioMpQueue()
-        self.__channel: (int | None) = -1
+        self.__ch_q: aiomulti.AioMpQueue[int | None] = aiomulti.AioMpQueue()
+        self.__ch: (int | None) = -1
 
         self.__proc = aiomulti.AioMpProcess(f"gpio-xh-hk4401-{self._instance_name}", self.__serial_worker)
         self.__stop_event = multiprocessing.Event()
@@ -78,21 +78,21 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
             "device":       Option("",    type=valid_abs_path),
             "speed":        Option(19200, type=valid_tty_speed),
             "read_timeout": Option(2.0,   type=valid_float_f01),
-            "protocol":     Option(1,     type=valid_number.mk(min=1, max=2)),
+            "protocol":     Option(1,     type=valid_number.mk(min=1, max=3)),
         }
 
     @classmethod
     def get_pin_validator(cls) -> Callable[[Any], Any]:
-        return valid_number.mk(min=0, max=3, name="XH-HK4401 channel")
+        return valid_number.mk(min=0, max=7, name="XH-HK4401 channel")
 
     async def prepare(self) -> None:
         self.__proc.start()
 
     async def run(self) -> None:
         while True:
-            (got, channel) = await self.__channel_q.async_fetch_last(1)
-            if got and self.__channel != channel:
-                self.__channel = channel
+            (got, ch) = await self.__ch_q.async_fetch_last(1)
+            if got and self.__ch != ch:
+                self.__ch = ch
                 self._notifier.notify()
 
     async def cleanup(self) -> None:
@@ -103,7 +103,7 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
     async def read(self, pin: str) -> bool:
         if not self.__is_online():
             raise GpioDriverOfflineError(self)
-        return (self.__channel == int(pin))
+        return (self.__ch == int(pin))
 
     async def write(self, pin: str, state: bool) -> None:
         if not self.__is_online():
@@ -116,7 +116,7 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
     def __is_online(self) -> bool:
         return (
             self.__proc.is_alive()
-            and self.__channel is not None
+            and self.__ch is not None
         )
 
     def __serial_worker(self) -> None:
@@ -125,30 +125,30 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
             try:
                 with self.__get_serial() as tty:
                     data = b""
-                    self.__channel_q.put_nowait(-1)
+                    self.__ch_q.put_nowait(-1)
 
                     # Wait for first port heartbeat to set correct channel (~2 sec max).
                     # Only for the classic switch with protocol version 1.
                     while self.__protocol == 1:
-                        (channel, data) = self.__recv_channel(tty, data)
-                        if channel is not None:
-                            self.__channel_q.put_nowait(channel)
+                        (ch, data) = self.__recv_channel(tty, data)
+                        if ch is not None:
+                            self.__ch_q.put_nowait(ch)
                             break
 
                     while not self.__stop_event.is_set():
-                        (channel, data) = self.__recv_channel(tty, data)
-                        if channel is not None:
-                            self.__channel_q.put_nowait(channel)
+                        (ch, data) = self.__recv_channel(tty, data)
+                        if ch is not None:
+                            self.__ch_q.put_nowait(ch)
 
-                        (got, channel) = self.__ctl_q.fetch_last(0.1)
+                        (got, ch) = self.__ctl_q.fetch_last(0.1)
                         if got:
-                            assert channel is not None
-                            self.__send_channel(tty, channel)
+                            assert ch is not None
+                            self.__send_channel(tty, ch)
                             if self.__protocol == 2:
-                                self.__channel_q.put_nowait(channel)
+                                self.__ch_q.put_nowait(ch)
 
             except Exception as ex:
-                self.__channel_q.put_nowait(None)
+                self.__ch_q.put_nowait(None)
                 if isinstance(ex, serial.SerialException) and ex.errno == errno.ENOENT:  # pylint: disable=no-member
                     logger.error("Missing %s serial device: %s", self, self.__device_path)
                 else:
@@ -159,22 +159,37 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         return serial.Serial(self.__device_path, self.__speed, timeout=self.__read_timeout)
 
     def __recv_channel(self, tty: serial.Serial, data: bytes) -> tuple[(int | None), bytes]:
-        channel: (int | None) = None
+        ch: (int | None) = None
         if tty.in_waiting:
             data += tty.read_all()
-            found = re.findall((b"AG0[1-4]gA" if self.__protocol == 1 else b"G0[1-4]gA\x00"), data)
-            if found:
-                try:
-                    channel = int(found[-1][2:4] if self.__protocol == 1 else found[-1][1:3]) - 1
-                except Exception:
-                    channel = None
-            data = data[-12:]
-        return (channel, data)
+        match self.__protocol:
+            case 1:
+                pattern = b"AG0([1-8])gA"
+            case 2:
+                pattern = b"G0([1-8])gA\x00"
+            case _:
+                pattern = b"G0([1-8])gA"
+        found = list(re.finditer(pattern, data))
+        if found:
+            last = found[-1]
+            try:
+                ch = int(last[1]) - 1
+            except ValueError:
+                pass
+            data = data[last.end(0):]
+        return (ch, data)
 
-    def __send_channel(self, tty: serial.Serial, channel: int) -> None:
-        assert 0 <= channel <= 3
-        cmd = ("SW{port}\r\nAG{port:02d}gA" if self.__protocol == 1 else "G{port:02d}gA\x00")
-        tty.write(cmd.format(port=(channel + 1)).encode())
+    def __send_channel(self, tty: serial.Serial, ch: int) -> None:
+        assert 0 <= ch <= 7
+        ch += 1
+        match self.__protocol:
+            case 1:
+                msg = f"SW{ch}\r\nAG{ch:02d}gA"
+            case 2:
+                msg = f"G{ch:02d}gA\x00"
+            case _:
+                msg = f"SW{ch}\r\n"
+        tty.write(msg.encode())
         tty.flush()
 
     def __str__(self) -> str:

@@ -88,7 +88,7 @@ def test_ok__set_stdin(htpasswd: KvmdHtpasswdFile, mocker) -> None:  # type: ign
         with pytest.raises(SystemExit, match="The user 'new' is not exist"):
             _run_htpasswd(["set", "new", "--read-stdin"], htpasswd.path)
 
-        htpasswd.load(force=True)
+        htpasswd.load()
         assert htpasswd.check_password("admin", " test ")
         assert old_users == set(htpasswd.users())
 
@@ -103,7 +103,7 @@ def test_ok__add_stdin(htpasswd: KvmdHtpasswdFile, mocker) -> None:  # type: ign
         with pytest.raises(SystemExit, match="The user 'admin@example.com' is already exists"):
             _run_htpasswd(["add", "admin@example.com", "--read-stdin"], htpasswd.path)
 
-        htpasswd.load(force=True)
+        htpasswd.load()
         assert not htpasswd.check_password("admin@example.", " test ")
         assert not htpasswd.check_password("admin@", " test ")
         assert not htpasswd.check_password("admin.", " test ")
@@ -125,7 +125,7 @@ def test_ok__set_getpass(htpasswd: KvmdHtpasswdFile, mocker) -> None:  # type: i
         with pytest.raises(SystemExit, match="The user 'new' is not exist"):
             _run_htpasswd(["set", "new"], htpasswd.path)
 
-        htpasswd.load(force=True)
+        htpasswd.load()
         assert htpasswd.check_password("admin", " test ")
         assert old_users == set(htpasswd.users())
 
@@ -152,7 +152,7 @@ def test_fail__set_getpass(htpasswd: KvmdHtpasswdFile, mocker) -> None:  # type:
             _run_htpasswd(["set", "admin"], htpasswd.path)
         assert count == 2
 
-        htpasswd.load(force=True)
+        htpasswd.load()
         assert htpasswd.check_password("admin", _make_passwd("admin"))
         assert old_users == set(htpasswd.users())
 
@@ -168,7 +168,7 @@ def test_ok__del(htpasswd: KvmdHtpasswdFile) -> None:
     with pytest.raises(SystemExit, match="The user 'admin' is not exist"):
         _run_htpasswd(["del", "admin"], htpasswd.path)
 
-    htpasswd.load(force=True)
+    htpasswd.load()
     assert not htpasswd.check_password("admin", _make_passwd("admin"))
     assert old_users.difference(["admin"]) == set(htpasswd.users())
 

@@ -30,6 +30,7 @@ from ....htserver import UnauthorizedError
 from ....htserver import ForbiddenError
 from ....htserver import HttpExposed
 from ....htserver import exposed_http
+from ....htserver import set_cookies
 from ....htserver import make_json_response
 from ....htserver import set_request_auth_info
 from ....htserver import get_request_unix_credentials
@@ -131,9 +132,11 @@ class AuthApi:
             if token:
                 if redirect:
                     ex = HTTPFound(location=redirect)
-                    ex.set_cookie(_COOKIE_AUTH_TOKEN, token)
+                    set_cookies(ex, {_COOKIE_AUTH_TOKEN: token}, lax=True)
                     raise ex
-                return make_json_response(set_cookies={_COOKIE_AUTH_TOKEN: token})
+                resp = make_json_response()
+                set_cookies(resp, {_COOKIE_AUTH_TOKEN: token})
+                return resp
             raise ForbiddenError()
         return make_json_response()
 

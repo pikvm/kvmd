@@ -50,7 +50,7 @@ from .. import get_plugin_class
 
 
 # =====
-class BaseHid(BasePlugin):  # pylint: disable=too-many-instance-attributes
+class BaseHid(BasePlugin):  # pylint: disable=too-many-instance-attributes,too-many-public-methods
     def __init__(self, c: Section) -> None:
         super().__init__(c)
 
@@ -225,6 +225,11 @@ class BaseHid(BasePlugin):  # pylint: disable=too-many-instance-attributes
 
     # =====
 
+    async def send_mouse_jiggle(self) -> None:
+        await self.__jiggle()
+
+    # =====
+
     def __process_mouse_delta_event(
         self,
         deltas: Iterable[tuple[int, int]],
@@ -275,20 +280,23 @@ class BaseHid(BasePlugin):  # pylint: disable=too-many-instance-attributes
         while True:
             if self.__j_active:
                 if self.__j_activity_ts + interval < self.__get_monotonic_seconds():
-                    if self.__j_absolute:
-                        (x, y) = (self.__j_last_x, self.__j_last_y)
-                        for move in (([100, -100] * 5) + [0]):
-                            self.send_mouse_move_event(
-                                to_x=MouseRange.normalize(x + move),
-                                to_y=MouseRange.normalize(y + move),
-                            )
-                            await asyncio.sleep(0.1)
-                    else:
-                        for move in ([10, -10] * 5):
-                            self.send_mouse_relative_event(move, move)
-                            await asyncio.sleep(0.1)
+                    await self.__jiggle()
                     interval = self.__roll_interval()
             await asyncio.sleep(1)
+
+    async def __jiggle(self) -> None:
+        if self.__j_absolute:
+            (x, y) = (self.__j_last_x, self.__j_last_y)
+            for move in (([100, -100] * 5) + [0]):
+                self.send_mouse_move_event(
+                    to_x=MouseRange.normalize(x + move),
+                    to_y=MouseRange.normalize(y + move),
+                )
+                await asyncio.sleep(0.1)
+        else:
+            for move in ([10, -10] * 5):
+                self.send_mouse_relative_event(move, move)
+                await asyncio.sleep(0.1)
 
     def __roll_interval(self) -> float:
         jitter = int(self.__j_interval * 0.25)

@@ -69,6 +69,7 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         self.__switch_delay: Final[float] = c.switch_delay
         self.__state_poll:   Final[float] = c.state_poll
 
+        self.__lock = asyncio.Lock()
         self.__reader: (asyncio.StreamReader | None) = None
         self.__writer: (asyncio.StreamWriter | None) = None
         self.__active: (int | None) = -1
@@ -97,7 +98,8 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         while True:
             try:
                 # Current active port command uses 0-based numbering (0x00->PC1...0x0F->PC16)
-                self.__active = int(await self.__send_command(b"\x10\x00"))
+                async with self.__lock:
+                    self.__active = int(await self.__unsafe_send_command(b"\x10\x00"))
             except Exception:
                 self.__active = None
             if self.__active != prev_active:
@@ -106,7 +108,8 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
             await self.__update_notifier.wait(self.__state_poll)
 
     async def cleanup(self) -> None:
-        await self.__close_device()
+        async with self.__lock:
+            await self.__unsafe_close_device()
         self.__active = -1
 
     async def read(self, pin: str) -> bool:
@@ -119,15 +122,16 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         ch = int(pin) + 1
         assert 1 <= ch <= 16
         if state:
-            await self.__send_command("{:c}{:c}".format(1, ch).encode())
+            async with self.__lock:
+                await self.__unsafe_send_command("{:c}{:c}".format(1, ch).encode())
             await asyncio.sleep(self.__switch_delay)  # Slowdown
             self.__update_notifier.notify()
 
     # =====
 
-    async def __send_command(self, cmd: bytes) -> int:
+    async def __unsafe_send_command(self, cmd: bytes) -> int:
         assert len(cmd) == 2
-        await self.__ensure_device()
+        await self.__unsafe_ensure_device()
         assert self.__reader is not None
         assert self.__writer is not None
         try:
@@ -144,23 +148,23 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
             get_logger(0).error("Can't send command to TESmart KVM [%s]:%d: %s",
                                 self.__host, self.__port, tools.efmt(ex))
             self.__active = None
-            await self.__close_device()
+            await self.__unsafe_close_device()
             raise GpioDriverOfflineError(self)
         finally:
-            await self.__close_device()
+            await self.__unsafe_close_device()
 
-    async def __ensure_device(self) -> None:
+    async def __unsafe_ensure_device(self) -> None:
         if self.__reader is None or self.__writer is None:
             if self.__host:
-                await self.__ensure_device_net()
+                await self.__unsafe_ensure_device_net()
             elif self.__device_path:
-                await self.__ensure_device_serial()
+                await self.__unsafe_ensure_device_serial()
             else:
                 get_logger(0).error("Neither the host nor the serial device is selected"
                                     " in the configuration for TESmart driver")
                 raise GpioDriverOfflineError(self)
 
-    async def __ensure_device_net(self) -> None:
+    async def __unsafe_ensure_device_net(self) -> None:
         try:
             (self.__reader, self.__writer) = await asyncio.wait_for(
                 asyncio.ensure_future(asyncio.open_connection(self.__host, self.__port)),
@@ -171,7 +175,7 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
                                 self.__host, self.__port, tools.efmt(ex))
             raise GpioDriverOfflineError(self)
 
-    async def __ensure_device_serial(self) -> None:
+    async def __unsafe_ensure_device_serial(self) -> None:
         try:
             (self.__reader, self.__writer) = await asyncio.wait_for(
                 serial_asyncio.open_serial_connection(url=self.__device_path, baudrate=self.__speed),
@@ -182,7 +186,7 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
                                 self.__device_path, self.__speed, tools.efmt(ex))
             raise GpioDriverOfflineError(self)
 
-    async def __close_device(self) -> None:
+    async def __unsafe_close_device(self) -> None:
         if self.__writer:
             await aiotools.close_writer(self.__writer)
         self.__reader = None
