@@ -174,6 +174,11 @@ package_kvmd() {
 	mkdir -p "$pkgdir/usr/share/kvmd"
 	cp -r {firmware,hid,web,extras,contrib/keymaps} "$pkgdir/usr/share/kvmd"
 	find "$pkgdir/usr/share/kvmd/web" -name '*.pug' -exec rm -f '{}' \;
+	# Precompressed once here so nginx's gzip_static can serve these without
+	# spending CPU recompressing them on every request (see nginx.conf.mako).
+	find "$pkgdir/usr/share/kvmd/web" -type f \( \
+		-name '*.css' -o -name '*.js' -o -name '*.svg' -o -name '*.webmanifest' \
+	\) -exec gzip -9 -k -f '{}' \;
 
 	local _cfg_default="$pkgdir/usr/share/kvmd/configs.default"
 	mkdir -p "$_cfg_default"

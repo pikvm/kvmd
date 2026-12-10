@@ -26,11 +26,11 @@ http {
 	tcp_nopush on;
 	keepalive_timeout 10;
 
-	gzip on;
-	gzip_comp_level 5;
-	gzip_min_length 1024;
+	# Pre-compressed at package time (see PKGBUILD), so static assets never cost
+	# CPU to (re)compress on request -- see pikvm/kvmd#250 for why dynamic
+	# "gzip on;" is not used here.
+	gzip_static on;
 	gzip_vary on;
-	gzip_types text/css application/javascript text/javascript image/svg+xml application/manifest+json;
 
 	client_max_body_size 4k;
 
