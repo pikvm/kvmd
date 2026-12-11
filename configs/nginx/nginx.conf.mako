@@ -25,6 +25,13 @@ http {
 	tcp_nodelay on;
 	tcp_nopush on;
 	keepalive_timeout 10;
+
+	# Pre-compressed at package time (see PKGBUILD), so static assets never cost
+	# CPU to (re)compress on request -- see pikvm/kvmd#250 for why dynamic
+	# "gzip on;" is not used here.
+	gzip_static on;
+	gzip_vary on;
+
 	client_max_body_size 4k;
 
 	client_body_temp_path	/tmp/kvmd-nginx/client_body_temp;
