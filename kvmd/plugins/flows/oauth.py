@@ -43,7 +43,10 @@ from ...validators.auth import valid_user
 
 from ...apps.kvmd.router import HttpRouter
 from ...apps.kvmd.auth import AuthManager
-from ...apps.kvmd.api.auth import _COOKIE_AUTH_TOKEN
+from ...apps.kvmd.api.auth import (
+    set_cookies,
+    make_auth_response,
+)
 
 from ..oauth import BaseOAuthProvider, get_oauth_provider_class
 from ..oauth import OAuthError
@@ -142,14 +145,11 @@ class OAuthApi:
         token = await self.__plugin._manager.login_external(
             user=valid_user(user)
         )
-        if not token:
-            raise ForbiddenError()
 
-        response = HTTPFound(
-            request.url.with_path("").with_scheme("https")
+        return await make_auth_response(
+            token=token,
+            redirect=request.url.with_path("").with_scheme("https"),
         )
-        response.set_cookie(name=_COOKIE_AUTH_TOKEN, value=token, samesite="Lax", httponly=True)
-        return response
 
 
 class Plugin(BaseAuthFlowService):
