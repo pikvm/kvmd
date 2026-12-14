@@ -46,6 +46,7 @@ from ...apps.kvmd.auth import AuthManager
 from ...apps.kvmd.api.auth import (
     set_cookies,
     make_auth_response,
+    make_authlike_response,
 )
 
 from ..oauth import BaseOAuthProvider, get_oauth_provider_class
@@ -75,7 +76,7 @@ class OAuthApi:
         return make_json_response(response)
 
     @exposed_http("GET", "/auth/flow/oauth/login/{provider}", auth_required=False, allow_usc=False)
-    async def __oauth(self, request: Request) -> None:
+    async def __oauth(self, request: Request) -> Response:
         """
         Creates the redirect to the Provider specified in the URL. Checks if the provider is valid.
         Also sets a cookie containing session information.
@@ -95,15 +96,14 @@ class OAuthApi:
         else:
             session = oauth_cookie
 
-        response = HTTPFound(
+        # 302 redirect to provider
+        return await make_authlike_response(
+            _COOKIE_OAUTH_SESSION,
+            session,
             await self.__plugin.get_authorize_url(
                 provider=provider, redirect_url=redirect_url, session=session,
             )
         )
-        response.set_cookie(name=_COOKIE_OAUTH_SESSION, value=session, secure=True, httponly=True, samesite="Lax")
-
-        # 302 redirect to provider:
-        raise response
 
     @exposed_http("GET", "/auth/flow/oauth/callback/{provider}", auth_required=False, allow_usc=False)
     async def __callback(self, request: Request) -> Response:
