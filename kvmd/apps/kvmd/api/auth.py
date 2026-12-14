@@ -111,16 +111,20 @@ async def check_request_auth(auth: AuthManager, exposed: HttpExposed, req: Reque
     raise UnauthorizedError()
 
 
-async def make_auth_response(token: str|None, redirect: str|URL|None) -> Response:
+async def make_authlike_response(key: str, token: str|None, redirect: str|URL|None) -> Response:
     if token:
         if redirect is not None:
             ex = HTTPFound(location=redirect)
-            set_cookies(ex, {_COOKIE_AUTH_TOKEN: token}, lax=True)
+            set_cookies(ex, {key: token}, lax=True)
             raise ex
         resp = make_json_response()
-        set_cookies(resp, {_COOKIE_AUTH_TOKEN: token})
+        set_cookies(resp, {key: token})
         return resp
     raise ForbiddenError()
+
+
+async def make_auth_response(token: str|None, redirect: str|URL|None) -> Response:
+    return await make_authlike_response(_COOKIE_AUTH_TOKEN, token, redirect)
 
 
 class AuthApi:
