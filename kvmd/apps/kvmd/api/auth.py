@@ -28,6 +28,7 @@ from aiohttp.web import Request
 from aiohttp.web import Response
 from aiohttp.web import HTTPFound
 from aiohttp.web import HTTPNotFound
+from yarl import URL
 
 from ....htserver import UnauthorizedError
 from ....htserver import ForbiddenError
@@ -110,6 +111,18 @@ async def check_request_auth(auth: AuthManager, exposed: HttpExposed, req: Reque
     raise UnauthorizedError()
 
 
+async def make_auth_response(token: str|None, redirect: str|URL|None) -> Response:
+    if token:
+        if redirect is not None:
+            ex = HTTPFound(location=redirect)
+            set_cookies(ex, {_COOKIE_AUTH_TOKEN: token}, lax=True)
+            raise ex
+        resp = make_json_response()
+        set_cookies(resp, {_COOKIE_AUTH_TOKEN: token})
+        return resp
+    raise ForbiddenError()
+
+
 class AuthApi:
     def __init__(self, auth: AuthManager, allow_redirects: list[str]) -> None:
         self.__auth = auth
@@ -131,15 +144,7 @@ class AuthApi:
                 passwd=valid_passwd(params.get("passwd", "")),
                 expire=valid_expire(params.get("expire", "0")),
             )
-            if token:
-                if redirect:
-                    ex = HTTPFound(location=redirect)
-                    set_cookies(ex, {_COOKIE_AUTH_TOKEN: token}, lax=True)
-                    raise ex
-                resp = make_json_response()
-                set_cookies(resp, {_COOKIE_AUTH_TOKEN: token})
-                return resp
-            raise ForbiddenError()
+            return await make_auth_response(token=token, redirect=redirect)
         return make_json_response()
 
     @exposed_http("POST", "/auth/logout", allow_usc=False)
