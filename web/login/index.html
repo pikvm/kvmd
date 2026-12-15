@@ -45,6 +45,12 @@
     <link rel="modulepreload" href="../share/js/tools.js">
     <link rel="modulepreload" href="../share/js/wm.js">
     <link rel="modulepreload" href="../share/js/login/main.js">
+    <script>
+      // Prevent FF bug (see JS console):
+      //   "Layout was forced before the page was fully loaded.
+      //   If stylesheets are not yet loaded this may cause a flash of unstyled content."
+      let FF_FOUC_FIX;
+    </script>
     <script type="module">import {setRootPrefix} from "../share/js/vars.js";
       setRootPrefix("../");
       import {main} from "../share/js/login/main.js";
