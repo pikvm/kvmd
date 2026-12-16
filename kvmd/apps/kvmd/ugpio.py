@@ -199,6 +199,7 @@ class _GpioOutput:  # pylint: disable=too-many-instance-attributes
             return (await func(*args))
         except GpioDriverOfflineError:
             get_logger(0).error("Can't perform %s of %s or operation was not completed: driver offline", name, self)
+        return None
 
     @aiotools.atomic_fg
     async def __inner_switch(self, state: bool) -> None:

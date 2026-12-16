@@ -121,6 +121,11 @@ export function Streamer() {
 		$("stream-window").organize_hook = __organizeHook;
 
 		document.addEventListener("visibilitychange", __visibilityHook);
+
+		JanusStreamer.ensure_janus(function(avail) {
+			__janus_imported = avail;
+			self.setState(__state);
+		});
 	};
 
 	/************************************************************************/
@@ -230,17 +235,6 @@ export function Streamer() {
 		return true;
 	};
 
-	self.ensureDeps = function(cb) {
-		JanusStreamer.ensure_janus(function(avail) {
-			__janus_imported = avail;
-			if (__state) {
-				// The state may have come from the session before the import finished
-				__visibilityHook();
-			}
-			cb();
-		});
-	};
-
 	self.getGeometry = function() {
 		// Первоначально обновление геометрии считалось через ResizeObserver.
 		// Но оно не ловило некоторые события, например в последовательности:
@@ -273,8 +267,8 @@ export function Streamer() {
 				__state.limits = state.limits; // Following together with features
 			}
 			if (state.applied !== undefined) {
-				// "applied" isn't present in every event, keep the last one for the replay
-				__state.applied = Object.assign((__state.applied || {}), state.applied);
+				// Keep the latest applied settings for setState(__state) when Janus finishes loading.
+				__state.applied = state.applied;
 			}
 			if (__state.features !== undefined && state.streamer !== undefined) {
 				__state.streamer = state.streamer;
