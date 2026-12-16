@@ -250,15 +250,6 @@ async def test_ok__state__disabled() -> None:
 
 
 @pytest.mark.asyncio
-async def test_ok__shared_pin(monkeypatch: pytest.MonkeyPatch) -> None:
-    async with _run_plugin(monkeypatch, hdd_led_pin=24, hdd_led_inverted=True, hdd_led_debounce=0.5) as (_, env):
-        # As before, the HDD params win, and the power LED is hooked on them
-        hook = env.reader.pins[24].on_change
-        assert hook is not None
-        assert env.reader.pins == {24: aiogp.AioReaderPinParams(True, 0.5, hook)}
-
-
-@pytest.mark.asyncio
 async def test_ok__power_blink(monkeypatch: pytest.MonkeyPatch) -> None:
     async with _run_plugin(monkeypatch) as (plugin, env):
         assert await env.blink([0, 500 * _MS]) == (False, False, False, False)

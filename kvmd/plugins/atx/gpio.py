@@ -106,10 +106,10 @@ class Plugin(BaseAtx):  # pylint: disable=too-many-instance-attributes
         self.__reader = aiogp.AioReader(
             path=self.__device_path,
             consumer="kvmd::atx",
-            pins=self.__hook_power_led({
-                c.power_led_pin: aiogp.AioReaderPinParams(c.power_led_inverted, c.power_led_debounce),
+            pins={
+                c.power_led_pin: aiogp.AioReaderPinParams(c.power_led_inverted, c.power_led_debounce, on_change=self.__on_power_led_change),
                 c.hdd_led_pin: aiogp.AioReaderPinParams(c.hdd_led_inverted, c.hdd_led_debounce),
-            }),
+            },
             notifier=self.__notifier,
         )
 
@@ -242,11 +242,6 @@ class Plugin(BaseAtx):  # pylint: disable=too-many-instance-attributes
             self.__line_req.set_value(pin, gpiod.line.Value(False))
             await asyncio.sleep(1)
         get_logger(0).info("Clicked ATX button %r", name)
-
-    def __hook_power_led(self, pins: dict[int, aiogp.AioReaderPinParams]) -> dict[int, aiogp.AioReaderPinParams]:
-        # If the HDD LED shares the pin, its params win as before, so hook the params actually used
-        pin = self.__power_led_pin
-        return {**pins, pin: dataclasses.replace(pins[pin], on_change=self.__on_power_led_change)}
 
     def __on_power_led_change(self) -> None:
         # Drop the state first: if anything below fails, neither stale nor wrong flags can be reported.
