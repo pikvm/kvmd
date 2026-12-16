@@ -645,6 +645,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 
 	const __show_latency = tools.getUrlParam("show_webrtc_latency");
 	var __frames = 0;
+	var __key_retries = 0;
 
 	var __updateInfo = function() {
 		if (__handle !== null) {
@@ -686,7 +687,17 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 					try {
 						let kbps_int = parseInt(kbps.replace("kbps", "").trim());
 						if (kbps_int > 0 && fps === 0) {
-							__sendKeyRequired();
+							if (__key_retries < 3) {
+								// Первые три секунды пробуем каждый раз
+								__sendKeyRequired();
+							} else if (__key_retries % 5 === 0) {
+								// Возможно, слишком флудим на плохом канале, пробуем пореже:
+								//   - https://github.com/pikvm/pikvm/issues/1717
+								__sendKeyRequired();
+							}
+							__key_retries += 1;
+						} else {
+							__key_retries = 0;
 						}
 					} catch (ex) {
 						tools.error("Stream [Janus]: Can't verify kbps for PLI:", ex);
