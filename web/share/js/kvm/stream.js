@@ -121,6 +121,11 @@ export function Streamer() {
 		$("stream-window").organize_hook = __organizeHook;
 
 		document.addEventListener("visibilitychange", __visibilityHook);
+
+		JanusStreamer.ensure_janus(function(avail) {
+			__janus_imported = avail;
+			self.setState(__state);
+		});
 	};
 
 	/************************************************************************/
@@ -196,13 +201,6 @@ export function Streamer() {
 				});
 			}
 		}
-	};
-
-	self.ensureDeps = function(cb) {
-		JanusStreamer.ensure_janus(function(avail) {
-			__janus_imported = avail;
-			cb();
-		});
 	};
 
 	self.getGeometry = function() {

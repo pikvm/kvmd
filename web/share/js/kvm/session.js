@@ -61,7 +61,7 @@ export function Session() {
 	var __switch = new Switch();
 
 	var __init__ = function() {
-		__streamer.ensureDeps(() => __startSession());
+		__startSession();
 	};
 
 	/************************************************************************/
