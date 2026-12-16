@@ -643,7 +643,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		}
 	};
 
-	const show_latency = tools.getUrlParam("show_webrtc_latency");
+	const __show_latency = tools.getUrlParam("show_webrtc_latency");
 	var __frames = 0;
 
 	var __updateInfo = function() {
@@ -653,7 +653,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 				let kbps = `${__handle.getBitrate()}`.replace("kbits/sec", "kbps");
 				info = kbps;
 
-				if (show_latency) {
+				if (__show_latency) {
 					// Firefox: https://bugzilla.mozilla.org/show_bug.cgi?id=1733653
 
 					const receiver = __handle.webrtcStuff.pc.getReceivers()[0];
