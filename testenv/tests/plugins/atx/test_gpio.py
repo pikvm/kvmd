@@ -133,7 +133,6 @@ class _Env:
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.time = _FakeTime()
         self.timers: list[float] = []  # The delays of the expiration wake-ups, they are fired by the test
-        self.fail_timer = False
         self.states: list[tuple[bool, bool, bool, bool]] = []
 
         self.__readers: list[_FakeReader] = []
@@ -148,8 +147,6 @@ class _Env:
 
         def capture_call_later(delay: float, callback: Callable, *args: Any, **kwargs: Any) -> Any:
             if self.__readers and callback == self.reader.notifier.notify:
-                if self.fail_timer:
-                    raise RuntimeError("Test timer failure")
                 self.timers.append(delay)
                 self.__wakeups.append((callback, args))
                 return None
@@ -294,25 +291,3 @@ async def test_ok__power_blink__expiration(monkeypatch: pytest.MonkeyPatch) -> N
         env.wake_up(4)
         await _wait_until(lambda: len(env.states) == 6)
         assert env.states[-1] == (True, False, False, False)
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("fail_on", ["clock", "timer"])
-async def test_fail__power_blink__hook(monkeypatch: pytest.MonkeyPatch, fail_on: str) -> None:
-    async with _run_plugin(monkeypatch) as (_, env):
-        assert await env.blink([0, 500 * _MS, 1000 * _MS, 1500 * _MS, 2000 * _MS]) == (True, False, True, True)
-
-        if fail_on == "clock":
-            env.time.fail = True
-        else:
-            env.fail_timer = True
-        # The power LED change is still sent at once by the existing notification, without stale flags.
-        # In the clock case, this also means that the clock is not read for the empty state.
-        assert await env.blink([2500 * _MS]) == (False, False, False, False)
-        assert await env.change(22, True) == (False, True, False, False)
-
-        env.time.fail = False
-        env.fail_timer = False
-        assert await env.blink([3000 * _MS, 3500 * _MS]) == (False, True, False, False)
-        assert await env.blink([4000 * _MS]) == (True, True, True, False)
-        assert await env.blink([4500 * _MS, 5000 * _MS]) == (True, True, True, True)

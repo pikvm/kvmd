@@ -244,13 +244,9 @@ class Plugin(BaseAtx):  # pylint: disable=too-many-instance-attributes
         get_logger(0).info("Clicked ATX button %r", name)
 
     def __on_power_led_change(self) -> None:
-        # Drop the state first: if anything below fails, neither stale nor wrong flags can be reported.
         # The power LED change itself has already been notified by aiogp.
-        prev = self.__power_blink
-        self.__power_blink = None
-        blink = _PowerBlink.make(prev, time.monotonic_ns())
+        self.__power_blink = _PowerBlink.make(self.__power_blink, time.monotonic_ns())
         asyncio.get_running_loop().call_later(_BLINK_NOTIFY_DELAY, self.__notifier.notify)
-        self.__power_blink = blink
 
     def __get_power_blink(self) -> tuple[bool, bool]:
         blink = self.__power_blink
