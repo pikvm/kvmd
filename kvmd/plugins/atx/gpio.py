@@ -102,6 +102,7 @@ class Plugin(BaseAtx):  # pylint: disable=too-many-instance-attributes
         self.__line_req: (gpiod.LineRequest | None) = None
 
         self.__power_blink: (_PowerBlink | None) = None
+        self.__blink_handle: (asyncio.TimerHandle | None) = None
 
         self.__reader = aiogp.AioReader(
             path=self.__device_path,
@@ -246,7 +247,9 @@ class Plugin(BaseAtx):  # pylint: disable=too-many-instance-attributes
     def __on_power_led_change(self) -> None:
         # The power LED change itself has already been notified by aiogp.
         self.__power_blink = _PowerBlink.make(self.__power_blink, time.monotonic_ns())
-        asyncio.get_running_loop().call_later(_BLINK_NOTIFY_DELAY, self.__notifier.notify)
+        if self.__blink_handle:
+            self.__blink_handle.cancel()
+        self.__blink_handle = asyncio.get_running_loop().call_later(_BLINK_NOTIFY_DELAY, self.__notifier.notify)
 
     def __get_power_blink(self) -> tuple[bool, bool]:
         blink = self.__power_blink

@@ -37,12 +37,16 @@ from kvmd import aiotools
 
 # =====
 @contextlib.asynccontextmanager
-async def _make_value(on_change: (Callable[[], None] | None)) -> AsyncGenerator[aiogp._DebouncedValue]:  # pylint: disable=protected-access
+async def _make_value(  # pylint: disable=protected-access
+    on_change: (Callable[[], None] | None),
+    notifier: (aiotools.AioNotifier | None)=None,
+) -> AsyncGenerator[aiogp._DebouncedValue]:
+
     before = asyncio.all_tasks()
     value = aiogp._DebouncedValue(  # pylint: disable=protected-access
         initial=False,
         debounce=0,
-        notifier=aiotools.AioNotifier(),
+        notifier=(notifier or aiotools.AioNotifier()),
         loop=asyncio.get_running_loop(),
         on_change=on_change,
     )
@@ -90,11 +94,13 @@ async def test_fail__on_change() -> None:
         calls.append(value.get())
         raise RuntimeError("Test failure")
 
-    async with _make_value(on_change) as value:
+    notifier = aiotools.AioNotifier()
+    async with _make_value(on_change, notifier) as value:
         for state in [True, False, True]:
             await _set(value, state)
-            # The debounce consumer is still alive and keeps the value updated
+            # The debounce consumer is still alive, keeps the value updated and notifies about it
             assert value.get() == state
+            assert (await notifier.wait(timeout=1)) == 0
         assert calls == [True, False, True]
 
 

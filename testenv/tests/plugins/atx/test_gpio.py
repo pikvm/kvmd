@@ -132,7 +132,8 @@ class _FakeTime:
 class _Env:
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.time = _FakeTime()
-        self.timers: list[float] = []  # The delays of the expiration wake-ups, they are fired by the test
+        self.timers: list[tuple[float, tuple]] = []  # The delays and args of the expiration wake-ups, they are fired by the test
+        self.handles: list[asyncio.TimerHandle] = []
         self.states: list[tuple[bool, bool, bool, bool]] = []
 
         self.__readers: list[_FakeReader] = []
@@ -147,9 +148,10 @@ class _Env:
 
         def capture_call_later(delay: float, callback: Callable, *args: Any, **kwargs: Any) -> Any:
             if self.__readers and callback == self.reader.notifier.notify:
-                self.timers.append(delay)
+                self.timers.append((delay, args))
                 self.__wakeups.append((callback, args))
-                return None
+                self.handles.append(call_later(3600, callback, *args))  # A real one, but too late to fire itself
+                return self.handles[-1]
             return call_later(delay, callback, *args, **kwargs)
 
         monkeypatch.setattr(aiogp, "AioReader", make_reader)
@@ -254,7 +256,7 @@ async def test_ok__power_blink(monkeypatch: pytest.MonkeyPatch) -> None:
         assert await env.blink([1000 * _MS]) == (True, True, True, False)
         assert await env.blink([1500 * _MS, 2000 * _MS]) == (True, True, True, True)
 
-        assert env.timers == [3.1] * 5
+        assert env.timers == [(3.1, ())] * 5
         env.time.now = 5 * _SEC
         assert (await plugin.get_state())["leds"]["power_blink_regular"]
         env.time.now = 5 * _SEC + 1
@@ -277,17 +279,35 @@ async def test_ok__power_blink__without_clock(monkeypatch: pytest.MonkeyPatch) -
 async def test_ok__power_blink__expiration(monkeypatch: pytest.MonkeyPatch) -> None:
     async with _run_plugin(monkeypatch) as (_, env):
         assert await env.blink([0, 500 * _MS, 1000 * _MS, 1500 * _MS, 2000 * _MS]) == (True, False, True, True)
-        assert env.timers == [3.1] * 5
+        assert env.timers == [(3.1, ())] * 5
 
-        # The old wake-ups come before the deadline of the last change: nothing to send
+        # Only the last wake-up is pending, the old ones have been cancelled
+        assert [handle.cancelled() for handle in env.handles] == [True] * 4 + [False]
+
+        # Any other notification before the deadline of the last change: nothing to send
         env.time.now = 4600 * _MS
-        for index in range(4):
-            env.wake_up(index)
+        env.reader.notifier.notify()
         await _spin()
         assert len(env.states) == 5
 
-        # The last one comes after the deadline: the flags are dropped without any GPIO change
+        # The last wake-up comes after the deadline: the flags are dropped without any GPIO change
         env.time.now = 5100 * _MS
         env.wake_up(4)
         await _wait_until(lambda: len(env.states) == 6)
         assert env.states[-1] == (True, False, False, False)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("pin, timers", [(24, 6), (22, 5)])
+async def test_ok__power_blink__late_change(monkeypatch: pytest.MonkeyPatch, pin: int, timers: int) -> None:
+    async with _run_plugin(monkeypatch) as (_, env):
+        assert await env.blink([0, 500 * _MS, 1000 * _MS, 1500 * _MS, 2000 * _MS]) == (True, False, True, True)
+        # The flags have expired but the wake-up has not come yet: any LED change drops them
+        assert (await env.change(pin, (not env.reader.get(pin)), 5050 * _MS))[2:] == (False, False)
+        assert [handle.cancelled() for handle in env.handles] == [True] * (timers - 1) + [False]
+
+        # The pending wake-up has nothing to send
+        env.time.now = 8150 * _MS
+        env.wake_up(-1)
+        await _spin()
+        assert len(env.states) == 6
