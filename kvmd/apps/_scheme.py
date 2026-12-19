@@ -579,6 +579,7 @@ def make_config_scheme() -> dict:
                 "audio": {
                     "enabled":  Option(False, type=valid_bool),
                     "start":    Option(True,  type=valid_bool),
+                    "name":     Option("",    type=valid_stripped_string, if_empty=""),
                     "speakers": {
                         "enabled": Option(False, type=valid_bool),
                     },
