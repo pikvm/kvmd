@@ -234,6 +234,10 @@ export function Streamer() {
 				__state.features = state.features;
 				__state.limits = state.limits; // Following together with features
 			}
+			if (state.applied !== undefined) {
+				// Keep the latest applied settings for setState(__state) when Janus finishes loading.
+				__state.applied = state.applied;
+			}
 			if (__state.features !== undefined && state.streamer !== undefined) {
 				__state.streamer = state.streamer;
 				__setControlsEnabled(!!state.streamer);
