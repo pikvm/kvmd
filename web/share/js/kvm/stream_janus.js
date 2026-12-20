@@ -69,6 +69,10 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 	var __watch_camera = null;
 	var __camera_dirty = false; // Camera state changed while WATCH was held
 
+	var __first_watch = true;
+	var __watch_wait_timeout = null;
+	var __after_refills = null;
+
 	var __orient = 0;
 
 	var __init__ = function() {
@@ -154,6 +158,25 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		}, {[av]: true});
 	};
 
+	var __hasPendingInput = function() {
+		return (
+			(__has_mic && __mic.selected !== __mic.ready)
+			|| (__has_camera && __camera.selected !== __camera.ready)
+		);
+	};
+
+	var __cancelWatchWait = function() {
+		clearTimeout(__watch_wait_timeout);
+		__watch_wait_timeout = null;
+		__after_refills = null;
+	};
+
+	var __sendAfterRefills = function() {
+		let send = __after_refills;
+		__cancelWatchWait();
+		send();
+	};
+
 	var __setInput = function(input, device, id, reload, is_supported, get_watched) {
 		if (device.selected !== id) {
 			device.selected = id;
@@ -164,10 +187,16 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 				if (is_supported() && get_watched() !== resolved) {
 					__restartIfWatching();
 				}
+				if (__after_refills && !__hasPendingInput()) {
+					__sendAfterRefills();
+				}
 			});
 		}
 		if (is_supported() && (reload || (!id && get_watched()))) {
 			__restartIfWatching();
+		}
+		if (__after_refills && !__hasPendingInput()) {
+			__sendAfterRefills();
 		}
 	};
 
@@ -317,6 +346,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		__watch_mic = null;
 		__watch_camera = null;
 		__camera_req = null;
+		__cancelWatchWait();
 		__camera_dirty = false;
 		if (__handle) {
 			__logInfo("uStreamer detaching ...:", __handle.getPlugin(), __handle.getId());
@@ -801,6 +831,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 				__camera_req = ((__has_camera && __camera.ready) ? __camera_feat_req : null);
 				__watch_camera = (__camera_req ? __camera.ready : null);
 				__logInfo(`Sending WATCH(orient=${__orient}, audio=${audio}, mic=${__watch_mic}, camera=${__camera_req}) ...`);
+				__first_watch = false;
 				__watching = true;
 				handle.send({"message": {"request": "watch", "params": {
 					"orientation": __orient,
@@ -809,7 +840,19 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 					"camera": !!__watch_camera,
 				}}});
 			};
-			let send = do_send;
+			let send = function() {
+				if (__handle !== handle || __after_refills) {
+					return;
+				}
+				if (__first_watch && __hasPendingInput()) {
+					// An unanswered permission prompt can stall listDevices(). At the
+					// deadline, WATCH and SDP must both omit unresolved inputs.
+					__after_refills = do_send;
+					__watch_wait_timeout = setTimeout(__sendAfterRefills, 3000);
+				} else {
+					do_send();
+				}
+			};
 			let has_mm = (__has_audio || __has_mic || __has_camera);
 			if (!__watchHook(send, has_mm)) {
 				send(); // A stale stream.js from the browser cache
