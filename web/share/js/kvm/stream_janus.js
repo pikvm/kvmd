@@ -61,7 +61,8 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 
 	var __has_camera = false;
 	var __use_camera = null;
-	var __camera_req = null;
+	var __camera_feat_req = null; // What uStreamer offers in FEATURES
+	var __camera_req = null; // What we've requested in WATCH
 
 	var __watching = false; // WATCH was sent for the current session
 
@@ -445,7 +446,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 						tools.feature.setEnabled($("stream-camera"), (__has_camera = (f.camera && f.camera.enabled)));
 						tools.feature.setEnabled($("stream-multimedia"), (__has_audio || __has_mic || __has_camera));
 						__ice = f.ice;
-						__camera_req = ((__has_camera && __use_camera && f.camera.request) ? f.camera.request : null);
+						__camera_feat_req = ((__has_camera && f.camera.request) ? f.camera.request : null);
 						__sendWatch();
 					} else if (msg.result.status === "camera") {
 						if (__has_camera && __use_camera) {
@@ -783,17 +784,31 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 
 	var __sendWatch = function() {
 		if (__handle) {
-			let audio = (__has_audio && !!__use_audio);
-			let mic = (__has_mic && __use_mic ? __use_mic : null);
-			__logInfo(`Sending WATCH(orient=${__orient}, audio=${audio}, mic=${mic}, camera=${__camera_req}) ...`);
-			__watching = true;
-			__handle.send({"message": {"request": "watch", "params": {
-				"orientation": __orient,
-				"audio": audio,
-				"mic": !!mic,
-				"camera": !!__camera_req,
-			}}});
-			__watchHook();
+			let handle = __handle;
+			// The hook may hold the first WATCH until the UI knows the final multimedia
+			// choice (the "continue with multimedia?" confirmation). The params are read
+			// only then, so the stream is negotiated once with the right tracks.
+			let do_send = function() {
+				if (__handle !== handle) {
+					return; // The session was replaced while waiting
+				}
+				let audio = (__has_audio && !!__use_audio);
+				let mic = (__has_mic ? __use_mic : null);
+				__camera_req = ((__has_camera && __use_camera) ? __camera_feat_req : null);
+				__logInfo(`Sending WATCH(orient=${__orient}, audio=${audio}, mic=${mic}, camera=${__camera_req}) ...`);
+				__watching = true;
+				handle.send({"message": {"request": "watch", "params": {
+					"orientation": __orient,
+					"audio": audio,
+					"mic": !!mic,
+					"camera": !!__camera_req,
+				}}});
+			};
+			let send = do_send;
+			let has_mm = (__has_audio || __has_mic || __has_camera);
+			if (!__watchHook(send, has_mm)) {
+				send(); // A stale stream.js from the browser cache
+			}
 		}
 	};
 
