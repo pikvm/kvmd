@@ -65,6 +65,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 	var __camera_req = null; // What we've requested in WATCH
 
 	var __watching = false; // WATCH was sent for the current session
+	var __camera_dirty = false; // Camera state changed while WATCH was held
 
 	var __orient = 0;
 
@@ -327,6 +328,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		__stopInfoInterval();
 		__stopKeyKick();
 		__watching = false;
+		__camera_dirty = false;
 		if (__handle) {
 			__logInfo("uStreamer detaching ...:", __handle.getPlugin(), __handle.getId());
 			__handle.detach();
@@ -447,9 +449,12 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 						tools.feature.setEnabled($("stream-multimedia"), (__has_audio || __has_mic || __has_camera));
 						__ice = f.ice;
 						__camera_feat_req = ((__has_camera && f.camera.request) ? f.camera.request : null);
+						__camera_dirty = false; // This is the fresh state
 						__sendWatch();
 					} else if (msg.result.status === "camera") {
-						if (__has_camera && __use_camera) {
+						if (!__watching) {
+							__camera_dirty = __has_camera; // FEATURES camera.request is stale now
+						} else if (__has_camera && __use_camera) {
 							let action = msg.result.camera.action;
 							if (action === "online" && __camera_req === null) {
 								__destroyJanus();
@@ -791,6 +796,13 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 			let do_send = function() {
 				if (__handle !== handle) {
 					return; // The session was replaced while waiting
+				}
+				if (__camera_dirty) {
+					// Refresh camera.request; FEATURES will call __sendWatch() again
+					__camera_dirty = false;
+					__logInfo("Camera changed while waiting, sending FEATURES again ...");
+					__handle.send({"message": {"request": "features"}});
+					return;
 				}
 				let audio = (__has_audio && !!__use_audio);
 				let mic = (__has_mic ? __use_mic : null);
