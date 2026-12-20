@@ -636,6 +636,19 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		__info_interval = null;
 	};
 
+	var __getDecodedFrames = function() {
+		// https://wiki.whatwg.org/wiki/Video_Metrics
+		let el = $("stream-video");
+		if (el.webkitDecodedFrameCount !== undefined) {
+			return el.webkitDecodedFrameCount;
+		} else if (el.mozPaintedFrames !== undefined) {
+			return el.mozPaintedFrames;
+		} else if (el.getVideoPlaybackQuality) {
+			return el.getVideoPlaybackQuality().totalVideoFrames;
+		}
+		return null;
+	};
+
 	var __stopRetryEmsgInterval = function() {
 		if (__retry_emsg_timeout !== null) {
 			clearTimeout(__retry_emsg_timeout);
@@ -668,14 +681,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 					}
 				}
 
-				// https://wiki.whatwg.org/wiki/Video_Metrics
-				let frames = null;
-				let el = $("stream-video");
-				if (el.webkitDecodedFrameCount !== undefined) {
-					frames = el.webkitDecodedFrameCount;
-				} else if (el.mozPaintedFrames !== undefined) {
-					frames = el.mozPaintedFrames;
-				}
+				let frames = __getDecodedFrames();
 				if (frames !== null) {
 					let fps = Math.max(0, frames - __frames);
 					info += ` / ${fps} dyn.fps`;
