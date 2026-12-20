@@ -63,6 +63,8 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 	var __use_camera = null;
 	var __camera_req = null;
 
+	var __watching = false; // WATCH was sent for the current session
+
 	var __orient = 0;
 
 	var __init__ = function() {
@@ -88,12 +90,20 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		}
 	};
 
+	var __restartIfWatching = function() {
+		// Until WATCH is sent the choice is just remembered: it will be sent
+		// with the WATCH itself, so there is nothing to renegotiate yet.
+		if (__watching) {
+			__destroyJanus();
+		}
+	};
+
 	self.setAudioVolume = function(volume) {
 		let prev = !!__use_audio;
 		__use_audio = volume;
 		$("stream-video").volume = volume / 100;
 		if (__has_audio && (prev !== !!__use_audio)) {
-			__destroyJanus();
+			__restartIfWatching();
 		}
 	};
 
@@ -144,7 +154,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		if (__use_mic_raw !== !!raw) {
 			__use_mic_raw = !!raw;
 			if (__has_mic && __use_mic) {
-				__destroyJanus(); // The constraints are negotiated with the offer
+				__restartIfWatching(); // The constraints are negotiated with the offer
 			}
 		}
 	};
@@ -158,7 +168,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 				__refillDevices("mic", mic, function(id) {
 					__use_mic = id;
 					if (__has_mic) {
-						__destroyJanus();
+						__restartIfWatching();
 					}
 				});
 			} else {
@@ -167,7 +177,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 			reload = true;
 		}
 		if (reload && __has_mic) {
-			__destroyJanus();
+			__restartIfWatching();
 		}
 	};
 
@@ -177,7 +187,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 				__refillDevices("camera", camera, function(id) {
 					__use_camera = id;
 					if (__has_camera) {
-						__destroyJanus();
+						__restartIfWatching();
 					}
 				});
 			} else {
@@ -186,7 +196,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 			reload = true;
 		}
 		if (reload && __has_camera) {
-			__destroyJanus();
+			__restartIfWatching();
 		}
 	};
 
@@ -315,6 +325,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		__stopRetryEmsgInterval();
 		__stopInfoInterval();
 		__stopKeyKick();
+		__watching = false;
 		if (__handle) {
 			__logInfo("uStreamer detaching ...:", __handle.getPlugin(), __handle.getId());
 			__handle.detach();
@@ -775,6 +786,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 			let audio = (__has_audio && !!__use_audio);
 			let mic = (__has_mic && __use_mic ? __use_mic : null);
 			__logInfo(`Sending WATCH(orient=${__orient}, audio=${audio}, mic=${mic}, camera=${__camera_req}) ...`);
+			__watching = true;
 			__handle.send({"message": {"request": "watch", "params": {
 				"orientation": __orient,
 				"audio": audio,
