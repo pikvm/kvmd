@@ -237,11 +237,23 @@ class _GadgetConfig:
 
         self.__setup_function(func, "Camera", 2, starter, start)  # TODO: Check eps number
 
-    def add_audio(self, starter: list[str], start: bool, speakers: bool, mic: bool) -> None:
+    def add_audio(self, starter: list[str], start: bool, name: str, speakers: bool, mic: bool) -> None:
         assert speakers or mic
         desc: list[str] = []
         func = "uac2.usb0"
         func_path = self.__create_function(func)
+        if name:
+            # The own name of the audio function, instead of the device product name.
+            # It is set where the real USB audio devices have it: the function with
+            # its streaming interfaces, the control interface and the USB streaming
+            # terminals. Without a name the function has no strings at all.
+            # Requires the PiKVM kernel with optional UAC2 string IDs,
+            # otherwise this has no effect.
+            attrs = ["function_name", "if_ctrl_name"]
+            attrs += (["c_it_name"] if speakers else [])
+            attrs += (["p_ot_name"] if mic else [])
+            for attr in attrs:
+                _write(join(func_path, attr), name, optional=True)
         if speakers:
             _write(join(func_path, "c_chmask"), 0b11)
             _write(join(func_path, "c_srate"), 48000)
@@ -500,7 +512,7 @@ def _cmd_start(config: Section) -> None:  # pylint: disable=too-many-statements,
 
     if cod.audio.enabled and (cod.audio.speakers.enabled or cod.audio.mic.enabled):
         logger.info("===== Audio =====")
-        gc.add_audio(["audio"], cod.audio.start, cod.audio.speakers.enabled, cod.audio.mic.enabled)
+        gc.add_audio(["audio"], cod.audio.start, cod.audio.name, cod.audio.speakers.enabled, cod.audio.mic.enabled)
 
     if cod.camera.enabled:
         logger.info("===== Camera =====")
