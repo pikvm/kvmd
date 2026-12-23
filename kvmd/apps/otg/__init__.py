@@ -307,16 +307,21 @@ class _GadgetConfig:
             _symlink(self.__profile_path, join(self.__gadget_path, "os_desc", usb.G_PROFILE_NAME))
         self.__setup_function(func, "Ethernet", 3, starter, start)
 
-    def add_keyboard(self, starter: list[str], start: bool, remote_wakeup: bool) -> None:
-        self.__add_hid("Keyboard", starter, start, remote_wakeup, make_keyboard_hid())
+    def add_keyboard(self, starter: list[str], start: bool, name: str, remote_wakeup: bool) -> None:
+        self.__add_hid("Keyboard", starter, start, name, remote_wakeup, make_keyboard_hid())
 
-    def add_mouse(self, starter: list[str], start: bool, remote_wakeup: bool, absolute: bool, horizontal_wheel: bool) -> None:
+    def add_mouse(self, starter: list[str], start: bool, name: str, remote_wakeup: bool, absolute: bool, horizontal_wheel: bool) -> None:
         desc = ("Absolute" if absolute else "Relative") + " Mouse"
-        self.__add_hid(desc, starter, start, remote_wakeup, make_mouse_hid(absolute, horizontal_wheel))
+        self.__add_hid(desc, starter, start, name, remote_wakeup, make_mouse_hid(absolute, horizontal_wheel))
 
-    def __add_hid(self, desc: str, starter: list[str], start: bool, remote_wakeup: bool, hid: Hid) -> None:
+    def __add_hid(self, desc: str, starter: list[str], start: bool, name: str, remote_wakeup: bool, hid: Hid) -> None:
         func = f"hid.usb{self.__hid_instance}"
         func_path = self.__create_function(func)
+        if name:
+            # The name of the HID interface. Without a name it has no string.
+            # Requires the PiKVM kernel with optional HID string IDs,
+            # otherwise this has no effect.
+            _write(join(func_path, "function_name"), name, optional=True)
         _write(join(func_path, "no_out_endpoint"), "1", optional=True)
         if remote_wakeup:
             _write(join(func_path, "wakeup_on_write"), "1", optional=True)
@@ -463,14 +468,14 @@ def _cmd_start(config: Section) -> None:  # pylint: disable=too-many-statements,
 
     if config.kvmd.hid.type == "otg":
         logger.info("===== HID-Keyboard =====")
-        gc.add_keyboard(["hid", "keyboard"], cod.hid.keyboard.start, co.remote_wakeup)
+        gc.add_keyboard(["hid", "keyboard"], cod.hid.keyboard.start, cod.hid.keyboard.name, co.remote_wakeup)
         logger.info("===== HID-Mouse =====")
         ckhm = config.kvmd.hid.mouse
-        gc.add_mouse(["hid", "mouse"], cod.hid.mouse.start,
+        gc.add_mouse(["hid", "mouse"], cod.hid.mouse.start, cod.hid.mouse.name,
                      co.remote_wakeup, ckhm.absolute, ckhm.horizontal_wheel)
         if config.kvmd.hid.mouse_alt.device:
             logger.info("===== HID-Mouse-Alt =====")
-            gc.add_mouse(["hid", "mouse_alt"], cod.hid.mouse_alt.start,
+            gc.add_mouse(["hid", "mouse_alt"], cod.hid.mouse_alt.start, cod.hid.mouse_alt.name,
                          co.remote_wakeup, (not ckhm.absolute), ckhm.horizontal_wheel)
 
     def make_inquiry_string(isc: Section) -> str:
