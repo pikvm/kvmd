@@ -529,12 +529,15 @@ def make_config_scheme() -> dict:
                 "hid": {
                     "keyboard": {
                         "start": Option(True, type=valid_bool),
+                        "name":  Option("",   type=valid_stripped_string),
                     },
                     "mouse": {
                         "start": Option(True, type=valid_bool),
+                        "name":  Option("",   type=valid_stripped_string),
                     },
                     "mouse_alt": {
                         "start": Option(True, type=valid_bool),
+                        "name":  Option("",   type=valid_stripped_string),
                     },
                 },
 
