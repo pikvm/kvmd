@@ -79,11 +79,8 @@ def _unlink(path: str, optional: bool=False) -> None:
     os.unlink(path)
 
 
-def _write(path: str, value: (str | bytes | int), optional: bool=False) -> None:
+def _write(path: str, value: (str | bytes | int)) -> None:
     logger = get_logger()
-    if optional and not os.access(path, os.F_OK):
-        logger.info("WRITE --- [SKIPPED] %s", path)
-        return
     logger.info("WRITE --- %s", path)
     is_bin = isinstance(value, bytes)
     with open(path, ("wb" if is_bin else "w")) as file:
@@ -242,19 +239,10 @@ class _GadgetConfig:
         desc: list[str] = []
         func = "uac2.usb0"
         func_path = self.__create_function(func)
-        if name:
-            # The own name of the audio function, instead of the device product name.
-            # It is set where the real USB audio devices have it: the function with
-            # its streaming interfaces, the control interface and the USB streaming
-            # terminals. Without a name the function has no strings at all.
-            # Requires the PiKVM kernel with optional UAC2 string IDs,
-            # otherwise this has no effect.
-            attrs = ["function_name", "if_ctrl_name"]
-            attrs += (["c_it_name"] if speakers else [])
-            attrs += (["p_ot_name"] if mic else [])
-            for attr in attrs:
-                _write(join(func_path, attr), name, optional=True)
+        _write(join(func_path, "function_name"), name)
+        _write(join(func_path, "if_ctrl_name"), name)  # MacOS ignores function_name without this line
         if speakers:
+            # _write(join(func_path, "c_it_name", name)
             _write(join(func_path, "c_chmask"), 0b11)
             _write(join(func_path, "c_srate"), 48000)
             _write(join(func_path, "c_ssize"), 2)
@@ -262,6 +250,7 @@ class _GadgetConfig:
         else:
             _write(join(func_path, "c_chmask"), 0)
         if mic:
+            # _write(join(func_path, "p_ot_name", name)
             _write(join(func_path, "p_chmask"), 0b11)
             _write(join(func_path, "p_srate"), 48000)
             _write(join(func_path, "p_ssize"), 2)
@@ -317,14 +306,9 @@ class _GadgetConfig:
     def __add_hid(self, desc: str, starter: list[str], start: bool, name: str, remote_wakeup: bool, hid: Hid) -> None:
         func = f"hid.usb{self.__hid_instance}"
         func_path = self.__create_function(func)
-        if name:
-            # The name of the HID interface. Without a name it has no string.
-            # Requires the PiKVM kernel with optional HID string IDs,
-            # otherwise this has no effect.
-            _write(join(func_path, "function_name"), name, optional=True)
-        _write(join(func_path, "no_out_endpoint"), "1", optional=True)
-        if remote_wakeup:
-            _write(join(func_path, "wakeup_on_write"), "1", optional=True)
+        _write(join(func_path, "function_name"), name)
+        _write(join(func_path, "no_out_endpoint"), 1)
+        _write(join(func_path, "wakeup_on_write"), int(remote_wakeup))
         _write(join(func_path, "protocol"), hid.protocol)
         _write(join(func_path, "subclass"), hid.subclass)
         _write(join(func_path, "report_length"), hid.report_length)
