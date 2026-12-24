@@ -174,6 +174,10 @@ package_kvmd() {
 	mkdir -p "$pkgdir/usr/share/kvmd"
 	cp -r {firmware,hid,web,extras,contrib/keymaps} "$pkgdir/usr/share/kvmd"
 	find "$pkgdir/usr/share/kvmd/web" -name '*.pug' -exec rm -f '{}' \;
+	# Keep the originals for clients that do not accept gzip.
+	find "$pkgdir/usr/share/kvmd/web" -type f \( \
+		-name '*.css' -o -name '*.js' -o -name '*.svg' -o -name '*.webmanifest' \
+	\) -exec gzip -9 -n -k '{}' +
 
 	local _cfg_default="$pkgdir/usr/share/kvmd/configs.default"
 	mkdir -p "$_cfg_default"
