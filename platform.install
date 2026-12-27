@@ -66,11 +66,12 @@ post_upgrade() {
 	if [[ -n "$2" ]]; then  # Only on update
 		# shellcheck source=/dev/null
 		source /usr/lib/kvmd/platform
-		donate_file="/var/lib/kvmd/pst/__alerts__/donate@event.json"
+		donate_dir="/var/lib/kvmd/pst/__alerts__"
+		donate_file="$donate_dir/donate@event.json"
 		if [[ ! -f "$donate_file" && "$(systemctl is-active kvmd-pst || true)" = active ]]; then
 			if [[ "$PIKVM_MODEL" =~ ^v[012].*$ ]] || ! grep -q pcf8563 /sys/class/rtc/rtc0/name; then
-				donate_ts="$(date +%s -d '+ 3 days')"
-				kvmd-pstrun -- bash -c "echo '{\"start_ts\": $donate_ts}' > $donate_file" || true
+				donate_ts="$(date +%s -d '+ 1 day')"
+				kvmd-pstrun -- bash -c "mkdir -p $donate_dir; echo '{\"start_ts\": $donate_ts}' > $donate_file" || true
 			fi
 		fi
 	fi
