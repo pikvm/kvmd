@@ -101,6 +101,7 @@ depends=(
 	"raspberrypi-io-access>=0.9"
 	raspberrypi-utils
 	"ustreamer>=6.67"
+	zram-generator
 
 	# Bootconfig
 	dos2unix
@@ -170,6 +171,7 @@ package_kvmd() {
 
 	install -DTm644 configs/os/sysusers.conf "$pkgdir/usr/lib/sysusers.d/kvmd.conf"
 	install -DTm644 configs/os/tmpfiles.conf "$pkgdir/usr/lib/tmpfiles.d/kvmd.conf"
+	install -DTm644 configs/os/zram-generator.conf "$pkgdir/usr/lib/systemd/zram-generator.conf.d/kvmd.conf"
 
 	mkdir -p "$pkgdir/usr/share/kvmd"
 	cp -r {firmware,hid,web,extras,contrib/keymaps} "$pkgdir/usr/share/kvmd"
