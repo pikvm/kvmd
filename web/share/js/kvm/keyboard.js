@@ -53,6 +53,19 @@ export function Keyboard(__recordWsEvent) {
 
 		__keypad = new Keypad($("keyboard-window"), __sendKey);
 
+		$("keyboard-window").addEventListener("keymapchange", function(ev) {
+			let korean = (ev.detail === "ko-kr");
+			// Release held or locked IME keys before hiding them.
+			if (!korean) {
+				for (let code of ["Lang1", "Lang2"]) {
+					if (__keypad.isCodeActive(code)) {
+						__keypad.emit(code, false);
+					}
+				}
+			}
+			$("keyboard-window").classList.toggle("ko-kr", korean);
+		});
+
 		$("hid-keyboard-led").title = "Keyboard free";
 
 		for (let el of [$("keyboard-window"), $("mouse-window"), $("stream-window")]) {
@@ -230,16 +243,21 @@ export function Keyboard(__recordWsEvent) {
 			return;
 		}
 		let code = ev.code;
-		// Some browsers only identify the IME key on keydown.
-		if (!state && code === "AltRight" && __keypad.isCodeActive("Lang1")) {
-			code = "Lang1";
-		} else if (!state && code === "ControlRight" && __keypad.isCodeActive("Lang2")) {
-			code = "Lang2";
+		// Match keyup to the key pressed, even if the IME or keymap changed.
+		if (!state && (code === "AltRight" || code === "ControlRight")) {
+			let ime = (code === "AltRight" ? "Lang1" : "Lang2");
+			if (__keypad.isCodeActive(ime)) {
+				code = ime;
+			}
 		} else if ($("keyboard-window").classList.contains("ko-kr")) {
 			if (ev.key === "HangulMode" || ev.key === "HanjaMode") {
 				code = (ev.key === "HangulMode" ? "Lang1" : "Lang2");
 			}
-		} else if (state && (code === "Lang1" || code === "Lang2")) {
+		} else if (code === "Lang1" || code === "Lang2") {
+			return;
+		}
+		// A layout change may have already released the key.
+		if (!state && ["Lang1", "Lang2", "AltRight", "ControlRight"].includes(code) && !__keypad.isCodeActive(code)) {
 			return;
 		}
 

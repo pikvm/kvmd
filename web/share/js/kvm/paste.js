@@ -74,8 +74,9 @@ export function Paste(__recorder) {
 	};
 
 	var __updateLayout = function() {
-		let korean = ($("hid-pak-keymap-selector").value === "ko-kr");
-		$("keyboard-window").classList.toggle("ko-kr", korean);
+		let keymap = $("hid-pak-keymap-selector").value;
+		$("keyboard-window").dispatchEvent(new CustomEvent("keymapchange", {"detail": keymap}));
+		let korean = (keymap === "ko-kr");
 		$("hid-pak-ko-hint").hidden = !korean;
 		$("hid-pak-layout-hint").hidden = korean;
 	};
