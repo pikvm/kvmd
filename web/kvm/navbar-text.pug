@@ -6,7 +6,8 @@ li.right#text-dropdown
 	.hidden.menu#text-menu(style="width: 360px")
 		.text
 			b Paste text as keypress sequence#[br]
-			sub Please note that PiKVM cannot switch the keyboard layout
+			sub#hid-pak-layout-hint Please note that PiKVM cannot switch the keyboard layout
+			sub#hid-pak-ko-hint(hidden) 원격 PC 두벌식 · 영문(A)에서 시작하고 끝납니다.
 		hr
 		.text(style="margin-right: 20px")
 			textarea#hid-pak-text(data-wm-menu-focus placeholder="Enter your text here")
