@@ -26,6 +26,7 @@ from pathlib import Path
 from kvmd.keyboard.korean import korean_runs
 
 
+# =====
 def test_runs() -> None:
     assert list(korean_runs("")) == []
     assert list(korean_runs("PiKVM 한글! 123")) == [(False, "PiKVM "), (True, "gksrmf"), (False, "! 123")]
