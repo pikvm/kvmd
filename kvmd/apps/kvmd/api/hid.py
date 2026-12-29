@@ -37,6 +37,7 @@ from ....logging import get_logger
 from ....keyboard.mappings import WEB_TO_EVDEV
 from ....keyboard.keysym import build_symmap
 from ....keyboard.printer import text_to_evdev_keys
+from ....keyboard.printer import korean_to_evdev_keys
 
 from ....mouse import MOUSE_TO_EVDEV
 
@@ -138,7 +139,9 @@ class HidApi:
         limit = valid_int_f0(req.query.get("limit", 1024))
         if limit > 0:
             text = text[:limit]
-        symmap = self.__ensure_symmap(req.query.get("keymap", self.__default_kn))
+        keymap = req.query.get("keymap", self.__default_kn)
+        symmap = self.__ensure_symmap(keymap)
+        printer = (korean_to_evdev_keys if keymap == "ko-kr" else text_to_evdev_keys)
         slow = valid_bool(req.query.get("slow", False))
         delay = float(valid_number(
             arg=req.query.get("delay", (0.02 if slow else 0)),
@@ -148,7 +151,7 @@ class HidApi:
             name="keys delay",
         ))
         await self.__hid.send_key_events(
-            keys=text_to_evdev_keys(text, symmap),
+            keys=printer(text, symmap),
             no_ignore_keys=True,
             delay=delay,
         )
