@@ -32,6 +32,8 @@ from typing import Callable
 from aiohttp.web import Request
 from aiohttp.web import Response
 
+from .... import tools
+
 from ....logging import get_logger
 
 from ....keyboard.mappings import WEB_TO_EVDEV
@@ -158,6 +160,7 @@ class HidApi:
         return make_json_response()
 
     def __ensure_symmap(self, keymap_name: str) -> dict[int, dict[int, int]]:
+        tools.check_name(keymap_name)
         path = os.path.join(self.__keymaps_dir_path, keymap_name)
         try:
             st = os.stat(path)
