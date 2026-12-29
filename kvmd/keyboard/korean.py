@@ -26,6 +26,15 @@ from typing import Iterator
 
 
 # =====
+# Select ko-kr in the Text menu and start with the remote Windows Korean IME
+# in English mode (A). The Type 1 layout uses Right Alt to toggle Hangul
+# and Right Ctrl for Hanja. PiKVM cannot read the host's IME state.
+#
+# For /hid/print, the printer taps Right Alt before and after each Hangul
+# run. This lets the IME compose Korean syllables while Latin text uses
+# the usual US QWERTY keys. If a paste is interrupted, check the IME mode
+# before trying again. The IME may combine adjacent standalone jamo.
+#
 # Modern Hangul in Unicode order. Uppercase letters require Shift.
 _INITIAL = "rRseEfaqQtTdwWczxvg"
 _MEDIAL = "k o i O j p u P h hk ho hl y n nj np nl b m ml l".split()
@@ -34,11 +43,17 @@ _COMPAT = "r R rt s sw sg e E f fr fa fq ft fx fv fg a q Q qt t T d w W c z x v 
 
 
 def _dubeolsik(ch: str) -> str:
+    # Unicode orders syllables from U+AC00 by initial (19), medial (21),
+    # then final (28, including no final at index 0). Divide the offset
+    # by 28 and then 21 to recover the three Dubeolsik table indices.
+    # For example, 한 maps to ㅎ + ㅏ + ㄴ, typed as g + k + s.
     code = ord(ch)
     if 0xAC00 <= code <= 0xD7A3:
         (stem, final) = divmod(code - 0xAC00, 28)
         (initial, medial) = divmod(stem, 21)
         return _INITIAL[initial] + _MEDIAL[medial] + _FINAL[final]
+    # Standalone compatibility jamo and conjoining jamo have separate
+    # ranges. The first trailing consonant maps to index 1 in _FINAL.
     if 0x3131 <= code <= 0x3163:
         return _COMPAT[code - 0x3131]
     if 0x1100 <= code <= 0x1112:
