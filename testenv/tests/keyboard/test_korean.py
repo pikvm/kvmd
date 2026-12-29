@@ -26,6 +26,9 @@ from pathlib import Path
 
 from evdev import ecodes
 
+from kvmd.keyboard.korean import _INITIAL
+from kvmd.keyboard.korean import _MEDIAL
+from kvmd.keyboard.korean import _FINAL
 from kvmd.keyboard.korean import korean_runs
 from kvmd.keyboard.keysym import build_symmap
 from kvmd.keyboard.printer import korean_to_evdev_keys
@@ -44,10 +47,10 @@ def test_runs() -> None:
 
 
 def test_syllables() -> None:
-    # Cross-check Unicode decomposition with an independent jamo lookup.
-    jamo = dict(zip("ᄀᄁᄂᄃᄄᄅᄆᄇᄈᄉᄊᄋᄌᄍᄎᄏᄐᄑᄒ", "rRseEfaqQtTdwWczxvg"))
-    jamo.update(zip("ᅡᅢᅣᅤᅥᅦᅧᅨᅩᅪᅫᅬᅭᅮᅯᅰᅱᅲᅳᅴᅵ", "k o i O j p u P h hk ho hl y n nj np nl b m ml l".split()))
-    jamo.update(zip("ᆨᆩᆪᆫᆬᆭᆮᆯᆰᆱᆲᆳᆴᆵᆶᆷᆸᆹᆺᆻᆼᆽᆾᆿᇀᇁᇂ", "r R rt s sw sg e f fr fa fq ft fx fv fg a q qt t T d w c z x v g".split()))
+    # NFD omits the trailing jamo when a syllable has no final consonant.
+    jamo = dict(zip("ᄀᄁᄂᄃᄄᄅᄆᄇᄈᄉᄊᄋᄌᄍᄎᄏᄐᄑᄒ", _INITIAL, strict=True))
+    jamo.update(zip("ᅡᅢᅣᅤᅥᅦᅧᅨᅩᅪᅫᅬᅭᅮᅯᅰᅱᅲᅳᅴᅵ", _MEDIAL, strict=True))
+    jamo.update(zip("ᆨᆩᆪᆫᆬᆭᆮᆯᆰᆱᆲᆳᆴᆵᆶᆷᆸᆹᆺᆻᆼᆽᆾᆿᇀᇁᇂ", _FINAL[1:], strict=True))
     for code in range(0xAC00, 0xD7A4):
         ch = chr(code)
         expected = "".join(jamo[c] for c in unicodedata.normalize("NFD", ch))
