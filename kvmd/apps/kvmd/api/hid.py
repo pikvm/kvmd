@@ -139,7 +139,7 @@ class HidApi:
         limit = valid_int_f0(req.query.get("limit", 1024))
         if limit > 0:
             text = text[:limit]
-        keymap = req.query.get("keymap", self.__default_kn)
+        keymap = valid_printable_filename(req.query.get("keymap", self.__default_kn), "keymap")
         symmap = self.__ensure_symmap(keymap)
         printer = (korean_to_evdev_keys if keymap == "ko-kr" else text_to_evdev_keys)
         slow = valid_bool(req.query.get("slow", False))
@@ -158,7 +158,6 @@ class HidApi:
         return make_json_response()
 
     def __ensure_symmap(self, keymap_name: str) -> dict[int, dict[int, int]]:
-        keymap_name = valid_printable_filename(keymap_name, "keymap")
         path = os.path.join(self.__keymaps_dir_path, keymap_name)
         try:
             st = os.stat(path)
