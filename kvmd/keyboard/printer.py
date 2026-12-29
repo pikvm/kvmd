@@ -28,6 +28,7 @@ from typing import Generator
 from evdev import ecodes
 
 from .keysym import SymmapModifiers
+from .korean import korean_runs
 
 
 # =====
@@ -117,3 +118,19 @@ def text_to_evdev_keys(  # pylint: disable=too-many-branches
         yield (ecodes.KEY_LEFTSHIFT, False)
     if altgr:
         yield (ecodes.KEY_RIGHTALT, False)
+
+
+def korean_to_evdev_keys(
+    text: str,
+    symmap: dict[int, dict[int, int]],
+) -> Generator[tuple[int, bool]]:
+
+    # Windows Korean 101-key Type 1. Start and finish in Latin mode.
+    for (hangul, keys) in korean_runs(text):
+        if hangul:
+            yield (ecodes.KEY_RIGHTALT, True)
+            yield (ecodes.KEY_RIGHTALT, False)
+        yield from text_to_evdev_keys(keys, symmap)
+        if hangul:
+            yield (ecodes.KEY_RIGHTALT, True)
+            yield (ecodes.KEY_RIGHTALT, False)
