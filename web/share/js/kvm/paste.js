@@ -51,6 +51,7 @@ export function Paste(__recorder) {
 
 		$("hid-pak-keymap-selector").addEventListener("change", function() {
 			tools.storage.set("hid.pak.keymap", $("hid-pak-keymap-selector").value);
+			__updateLayout();
 		});
 
 		tools.el.setOnClick($("hid-pak-button"), __clickPasteAsKeysButton);
@@ -68,7 +69,15 @@ export function Paste(__recorder) {
 			for (let keymap of state.keymaps.available) {
 				tools.selector.addOption(el, keymap, keymap, (keymap === sel));
 			}
+			__updateLayout();
 		}
+	};
+
+	var __updateLayout = function() {
+		let korean = ($("hid-pak-keymap-selector").value === "ko-kr");
+		$("keyboard-window").classList.toggle("ko-kr", korean);
+		$("hid-pak-ko-hint").hidden = !korean;
+		$("hid-pak-layout-hint").hidden = korean;
 	};
 
 	var __clickPasteAsKeysButton = function() {
