@@ -141,9 +141,6 @@ class HidApi:
         limit = valid_int_f0(req.query.get("limit", 1024))
         if limit > 0:
             text = text[:limit]
-        keymap = valid_printable_filename(req.query.get("keymap", self.__default_kn), "keymap")
-        symmap = self.__ensure_symmap(keymap)
-        printer = (korean_to_evdev_keys if keymap == "ko-kr" else text_to_evdev_keys)
         slow = valid_bool(req.query.get("slow", False))
         delay = float(valid_number(
             arg=req.query.get("delay", (0.02 if slow else 0)),
@@ -152,6 +149,9 @@ class HidApi:
             type=float,
             name="keys delay",
         ))
+        keymap = valid_printable_filename(req.query.get("keymap", self.__default_kn), "keymap")
+        symmap = self.__ensure_symmap(keymap)
+        printer = (korean_to_evdev_keys if keymap == "ko-kr" else text_to_evdev_keys)
         await self.__hid.send_key_events(
             keys=printer(text, symmap),
             no_ignore_keys=True,
@@ -160,6 +160,7 @@ class HidApi:
         return make_json_response()
 
     def __ensure_symmap(self, keymap_name: str) -> dict[int, dict[int, int]]:
+        # It's partially behaves like validator
         tools.check_name(keymap_name)
         path = os.path.join(self.__keymaps_dir_path, keymap_name)
         try:
