@@ -38,6 +38,19 @@ export function Keyboard(__recordWsEvent) {
 	var __el_magic = null;
 
 	var __init__ = function() {
+		let letters = "QWERTYUIOPASDFGHJKLZXCVBNM";
+		let jamo = "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡ";
+		let shifted = "ㅃㅉㄸㄲㅆ   ㅒㅖ";
+		for (let el of $$$("#keyboard-window [data-keypad-code^=Key]")) {
+			let index = letters.indexOf(el.dataset.keypadCode.slice(3));
+			if (index >= 0) {
+				let legend = document.createElement("span");
+				legend.className = "ko-legend";
+				legend.textContent = jamo[index] + (shifted[index] || "").trim();
+				el.querySelector(".label").appendChild(legend);
+			}
+		}
+
 		__keypad = new Keypad($("keyboard-window"), __sendKey);
 
 		$("hid-keyboard-led").title = "Keyboard free";
@@ -217,6 +230,18 @@ export function Keyboard(__recordWsEvent) {
 			return;
 		}
 		let code = ev.code;
+		// Some browsers only identify the IME key on keydown.
+		if (!state && code === "AltRight" && __keypad.isCodeActive("Lang1")) {
+			code = "Lang1";
+		} else if (!state && code === "ControlRight" && __keypad.isCodeActive("Lang2")) {
+			code = "Lang2";
+		} else if ($("keyboard-window").classList.contains("ko-kr")) {
+			if (ev.key === "HangulMode" || ev.key === "HanjaMode") {
+				code = (ev.key === "HangulMode" ? "Lang1" : "Lang2");
+			}
+		} else if (state && (code === "Lang1" || code === "Lang2")) {
+			return;
+		}
 
 		// https://github.com/pikvm/pikvm/issues/819
 		if (code === "IntlBackslash" && ["`", "~"].includes(ev.key)) {
@@ -330,6 +355,11 @@ export function Keyboard(__recordWsEvent) {
 	};
 
 	var __sendKey = function(code, state) {
+		// Dedicated IME keys must not arm the Ctrl/Alt shortcut modifier.
+		if (code === "Lang1" || code === "Lang2") {
+			__innerSendKey((code === "Lang1" ? "AltRight" : "ControlRight"), state, true);
+			return;
+		}
 		if ($("hid-keyboard-swap-cc-switch").checked) {
 			if (code === "ControlLeft") {
 				code = "CapsLock";
