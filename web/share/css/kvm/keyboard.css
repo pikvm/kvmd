@@ -26,23 +26,3 @@ div#keyboard-desktop {
 div#keyboard-mobile {
 	display: none;
 }
-
-#keyboard-window:not(.ko-kr) .ko-key,
-#keyboard-window:not(.ko-kr) .ko-key + div,
-#keyboard-window:not(.ko-kr) .ko-legend {
-	display: none;
-}
-#keyboard-window.ko-kr .ko-legend {
-	display: block;
-	font-weight: bold;
-}
-#keyboard-window.ko-kr .ko-key {
-	width: 52px;
-	font-weight: bold;
-}
-#keyboard-window.ko-kr #keyboard-desktop [data-keypad-code="Space"] {
-	width: 172px;
-}
-#keyboard-window.ko-kr #keyboard-mobile [data-keypad-code="Space"] {
-	width: 78px !important;
-}
