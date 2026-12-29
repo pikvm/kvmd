@@ -21,14 +21,20 @@
 
 
 import unicodedata
+
 from pathlib import Path
 
+from evdev import ecodes
+
 from kvmd.keyboard.korean import korean_runs
+from kvmd.keyboard.keysym import build_symmap
+from kvmd.keyboard.printer import korean_to_evdev_keys
+from kvmd.keyboard.printer import text_to_evdev_keys
 
 
 # =====
 def test_runs() -> None:
-    assert list(korean_runs("")) == []
+    assert not list(korean_runs(""))
     assert list(korean_runs("PiKVM 한글! 123")) == [(False, "PiKVM "), (True, "gksrmf"), (False, "! 123")]
     assert list(korean_runs("안녕하세요")) == [(True, "dkssudgktpdy")]
     assert list(korean_runs("값꽉왜읽힣")) == [(True, "rkqtRhkrdhodlfrglg")]
@@ -49,10 +55,6 @@ def test_syllables() -> None:
 
 
 def test_ime_events() -> None:
-    from evdev import ecodes
-    from kvmd.keyboard.keysym import build_symmap
-    from kvmd.keyboard.printer import korean_to_evdev_keys, text_to_evdev_keys
-
     symmap = build_symmap(str(Path(__file__).resolve().parents[3] / "contrib/keymaps/ko-kr"))
     toggle = [(ecodes.KEY_RIGHTALT, True), (ecodes.KEY_RIGHTALT, False)]
     events = list(korean_to_evdev_keys("A까B", symmap))
