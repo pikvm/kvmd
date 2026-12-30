@@ -70,7 +70,7 @@ class Plugin(BaseHid):  # pylint: disable=too-many-instance-attributes
         self.__proc = aiomulti.AioMpProcess("hid", self.__subprocess)
         self.__stop_event = multiprocessing.Event()
 
-        self.__chip = Chip(c.device, c.speed, c.read_timeout)
+        self.__chip = Chip(c.device, c.speed, c.timeout)
         self.__keyboard = Keyboard()
         self.__mouse = Mouse()
 
@@ -79,7 +79,7 @@ class Plugin(BaseHid):  # pylint: disable=too-many-instance-attributes
         return {
             "device":       Option("/dev/kvmd-hid", type=valid_abs_path),
             "speed":        Option(9600, type=valid_tty_speed),
-            "read_timeout": Option(0.3,  type=valid_float_f01),
+            "timeout":      Option(0.3,  type=valid_float_f01),
             **super().get_plugin_options(),
         }
 

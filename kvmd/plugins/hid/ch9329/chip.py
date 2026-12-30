@@ -71,12 +71,18 @@ class ChipConnection:
 
 
 class Chip:
-    def __init__(self, device_path: str, speed: int, read_timeout: float) -> None:
+    def __init__(self, device_path: str, speed: int, timeout: float) -> None:
         self.__device_path = device_path
         self.__speed = speed
-        self.__read_timeout = read_timeout
+        self.__timeout = timeout
 
     @contextlib.contextmanager
     def connected(self) -> Generator[ChipConnection]:  # type: ignore
-        with serial.Serial(self.__device_path, self.__speed, timeout=self.__read_timeout) as tty:
+        with serial.Serial(
+            self.__device_path,
+            baudrate=self.__speed,
+            timeout=self.__timeout,
+            write_timeout=self.__timeout,
+        ) as tty:
+
             yield ChipConnection(tty)

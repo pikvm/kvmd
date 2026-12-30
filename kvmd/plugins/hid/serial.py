@@ -65,14 +65,20 @@ class _SerialPhy(BasePhy):
     def __init__(self, c: Section) -> None:
         self.__device_path:  Final[str] = c.device
         self.__speed:        Final[int] = c.speed
-        self.__read_timeout: Final[float] = c.read_timeout
+        self.__timeout:      Final[float] = c.timeout
 
     def has_device(self) -> bool:
         return os.path.exists(self.__device_path)
 
     @contextlib.contextmanager
     def connected(self) -> Generator[_SerialPhyConnection]:  # type: ignore
-        with serial.Serial(self.__device_path, self.__speed, timeout=self.__read_timeout) as tty:
+        with serial.Serial(
+            self.__device_path,
+            baudrate=self.__speed,
+            timeout=self.__timeout,
+            write_timeout=self.__timeout,
+        ) as tty:
+
             yield _SerialPhyConnection(tty)
 
     def __str__(self) -> str:
@@ -89,6 +95,6 @@ class Plugin(BaseMcuHid):
         return {
             "device":       Option("/dev/kvmd-hid", type=valid_abs_path),
             "speed":        Option(115200, type=valid_tty_speed),
-            "read_timeout": Option(2.0,    type=valid_float_f01),
+            "timeout":      Option(2.0,    type=valid_float_f01),
             **BaseMcuHid.get_plugin_options(),
         }

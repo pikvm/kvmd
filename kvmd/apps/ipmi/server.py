@@ -240,7 +240,13 @@ class IpmiServer(BaseIpmiServer):  # pylint: disable=too-many-instance-attribute
         logger.info("Starting SOL worker ...")
         try:
             assert self.__sol_console is not None
-            with serial.Serial(self.__sol_device_path, self.__sol_speed) as tty:
+            with serial.Serial(
+                self.__sol_device_path,
+                baudrate=self.__sol_speed,
+                timeout=self.__sol_select_timeout,
+                write_timeout=self.__sol_select_timeout,
+            ) as tty:
+
                 logger.info("Opened SOL port %s at speed=%d", self.__sol_device_path, self.__sol_speed)
                 qr = user_q.get_reader()
                 try:

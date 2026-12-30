@@ -63,7 +63,7 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
 
         self.__device_path:  Final[str]   = c.device
         self.__speed:        Final[int]   = c.speed
-        self.__read_timeout: Final[float] = c.read_timeout
+        self.__timeout:      Final[float] = c.timeout
         self.__protocol:     Final[int]   = c.protocol
 
         self.__ctl_q: aiomulti.AioMpQueue[int] = aiomulti.AioMpQueue()
@@ -78,7 +78,7 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         return {
             "device":       Option("",    type=valid_abs_path),
             "speed":        Option(19200, type=valid_tty_speed),
-            "read_timeout": Option(2.0,   type=valid_float_f01),
+            "timeout":      Option(2.0,   type=valid_float_f01),
             "protocol":     Option(1,     type=valid_number.mk(min=1, max=2)),
         }
 
@@ -152,7 +152,12 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
                 time.sleep(1)
 
     def __get_serial(self) -> serial.Serial:
-        return serial.Serial(self.__device_path, self.__speed, timeout=self.__read_timeout)
+        return serial.Serial(
+            self.__device_path,
+            baudrate=self.__speed,
+            timeout=self.__timeout,
+            write_timeout=self.__timeout,
+        )
 
     def __recv_channel(self, tty: serial.Serial, data: bytes) -> tuple[(int | None), bytes]:
         channel: (int | None) = None

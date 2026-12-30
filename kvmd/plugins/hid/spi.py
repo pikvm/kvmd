@@ -52,17 +52,17 @@ class _SpiPhyConnection(BasePhyConnection):
     def __init__(
         self,
         xfer: Callable[[bytes], bytes],
-        read_timeout: float,
+        timeout: float,
     ) -> None:
 
         self.__xfer = xfer
-        self.__read_timeout = read_timeout
+        self.__timeout = timeout
 
     def send(self, req: bytes) -> bytes:
         assert len(req) == 8
         assert req[0] == 0x33
 
-        deadline_ts = time.monotonic() + self.__read_timeout
+        deadline_ts = time.monotonic() + self.__timeout
         dummy = b"\x00" * 10
         while time.monotonic() < deadline_ts:
             if bytes(self.__xfer(dummy)) == dummy:
@@ -74,7 +74,7 @@ class _SpiPhyConnection(BasePhyConnection):
         self.__xfer(req)
 
         resp: list[int] = []
-        deadline_ts = time.monotonic() + self.__read_timeout
+        deadline_ts = time.monotonic() + self.__timeout
         found = False
         while time.monotonic() < deadline_ts:
             for byte in self.__xfer(b"\x00" * (9 - len(resp))):
@@ -103,7 +103,7 @@ class _SpiPhy(BasePhy):  # pylint: disable=too-many-instance-attributes
         self.__sw_cs_per_byte: Final[bool]  = c.sw_cs_per_byte
         self.__max_freq:       Final[bool]  = c.max_freq
         self.__block_usec:     Final[int]   = c.block_usec
-        self.__read_timeout:   Final[float] = c.read_timeout
+        self.__timeout:        Final[float] = c.timeout
 
     def has_device(self) -> bool:
         return os.path.exists(f"/dev/spidev{self.__bus}.{self.__chip}")
@@ -136,10 +136,7 @@ class _SpiPhy(BasePhy):  # pylint: disable=too-many-instance-attributes
                     # Режим для Arduino, когда CS взводится для целого блока данных
                     xfer = inner_xfer
 
-                yield _SpiPhyConnection(
-                    xfer=xfer,
-                    read_timeout=self.__read_timeout,
-                )
+                yield _SpiPhyConnection(xfer, self.__timeout)
 
     @contextlib.contextmanager
     def __sw_cs_connected(self) -> Generator[(Callable[[bool], None] | None)]:
@@ -177,6 +174,6 @@ class Plugin(BaseMcuHid):
             "sw_cs_per_byte": Option(False,  type=valid_bool),
             "max_freq":       Option(100000, type=valid_int_f1),
             "block_usec":     Option(1,      type=valid_int_f0),
-            "read_timeout":   Option(0.5,    type=valid_float_f01),
+            "timeout":        Option(0.5,    type=valid_float_f01),
             **BaseMcuHid.get_plugin_options(),
         }
