@@ -326,8 +326,8 @@ class Chain:  # pylint: disable=too-many-instance-attributes
     def __main_loop(self) -> None:
         self.__device.request_state()
         self.__device.request_atx_leds()
+        count = 0
         while not self.__stop_event.is_set():
-            count = 0
             if self.__select():
                 count = 0
                 for resp in self.__device.read_all():

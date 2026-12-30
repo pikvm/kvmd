@@ -70,6 +70,7 @@ class Device:
                 self.__device_path,
                 baudrate=self.__SPEED,
                 timeout=self.__TIMEOUT,
+                write_timeout=self.__TIMEOUT,
             )
         except Exception as ex:
             raise DeviceError(ex)
