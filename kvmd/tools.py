@@ -21,7 +21,6 @@
 
 
 import operator
-import shlex
 
 from typing import Generator
 from typing import TypeVar
@@ -59,10 +58,6 @@ def remap(value: int, in_min: int, in_max: int, out_min: int, out_max: int) -> i
 
 
 # =====
-def cmdfmt(cmd: list[str]) -> str:
-    return " ".join(map(shlex.quote, cmd))
-
-
 def efmt(ex: Exception) -> str:
     return f"{type(ex).__name__}: {ex}"
 
@@ -112,16 +107,6 @@ def is_dict(kvs: Any, *path: str) -> bool:
         if not isinstance(kvs, dict):
             return False
     return True
-
-
-# =====
-def build_cmd(cmd: list[str], cmd_remove: list[str], cmd_append: list[str]) -> list[str]:
-    assert len(cmd) >= 1, cmd
-    return [
-        cmd[0],  # Executable
-        *filter((lambda item: item not in cmd_remove), cmd[1:]),
-        *cmd_append,
-    ]
 
 
 # =====

@@ -26,6 +26,7 @@ from .logging import get_logger
 
 from . import tools
 from . import aioproc
+from . import cmdline
 
 
 # =====
@@ -36,7 +37,7 @@ async def remount(name: str, base_cmd: list[str], rw: bool) -> bool:
         part.format(mode=mode)
         for part in base_cmd
     ]
-    logger.info("Remounting %s storage to %s: %s ...", name, mode.upper(), tools.cmdfmt(cmd))
+    logger.info("Remounting %s storage to %s: %s ...", name, mode.upper(), cmdline.format_cmd(cmd))
     try:
         proc = await aioproc.log_process(cmd, logger)
         if proc.returncode != 0:

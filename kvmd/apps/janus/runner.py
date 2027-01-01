@@ -6,6 +6,7 @@ from ... import tools
 from ... import aiotools
 from ... import aioproc
 from ... import network
+from ... import cmdline
 
 from ...logging import get_logger
 
@@ -50,7 +51,7 @@ class JanusRunner:  # pylint: disable=too-many-instance-attributes
         self.__check_retries = check_retries
         self.__check_retries_delay = check_retries_delay
 
-        self.__cmd = tools.build_cmd(cmd, cmd_remove, cmd_append)
+        self.__cmd = cmdline.build_cmd(cmd, cmd_remove, cmd_append)
 
         self.__janus_task: (asyncio.Task | None) = None
         self.__janus_proc: (asyncio.subprocess.Process | None) = None  # pylint: disable=no-member
@@ -161,7 +162,7 @@ class JanusRunner:  # pylint: disable=too-many-instance-attributes
             cmd=cmd,
             env={"JANUS_USTREAMER_WEB_ICE_URL": f"stun:{netcfg.stun_host}:{netcfg.stun_port}"},
         )
-        get_logger(0).info("Started Janus pid=%d: %s", self.__janus_proc.pid, tools.cmdfmt(cmd))
+        get_logger(0).info("Started Janus pid=%d: %s", self.__janus_proc.pid, cmdline.format_cmd(cmd))
 
     async def __kill_janus_proc(self) -> None:
         if self.__janus_proc:

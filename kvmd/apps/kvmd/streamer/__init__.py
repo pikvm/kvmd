@@ -39,6 +39,7 @@ from ....clients.streamer import HttpStreamerClientSession
 from .... import tools
 from .... import aiotools
 from .... import htclient
+from .... import cmdline
 
 from .params import Params
 from .runner import Runner
@@ -101,9 +102,9 @@ class Streamer:  # pylint: disable=too-many-instance-attributes
         self.__runner = Runner(
             reset_delay=reset_delay,
             shutdown_delay=shutdown_delay,
-            pre_start_cmd=tools.build_cmd(pre_start_cmd, pre_start_cmd_remove, pre_start_cmd_append),
-            cmd=tools.build_cmd(cmd, cmd_remove, cmd_append),
-            post_stop_cmd=tools.build_cmd(post_stop_cmd, post_stop_cmd_remove, post_stop_cmd_append),
+            pre_start_cmd=cmdline.build_cmd(pre_start_cmd, pre_start_cmd_remove, pre_start_cmd_append),
+            cmd=cmdline.build_cmd(cmd, cmd_remove, cmd_append),
+            post_stop_cmd=cmdline.build_cmd(post_stop_cmd, post_stop_cmd_remove, post_stop_cmd_append),
         )
 
         self.__client = HttpStreamerClient(

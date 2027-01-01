@@ -25,9 +25,9 @@ import asyncio.subprocess
 
 from ....logging import get_logger
 
-from .... import tools
 from .... import aiotools
 from .... import aioproc
+from .... import cmdline
 
 
 # =====
@@ -164,17 +164,17 @@ class Runner:  # pylint: disable=too-many-instance-attributes
     async def __run_hook(self, name: str, cmd: list[str]) -> None:
         logger = get_logger()
         cmd = self.__make_cmd(cmd)
-        logger.info("%s: %s", name, tools.cmdfmt(cmd))
+        logger.info("%s: %s", name, cmdline.format_cmd(cmd))
         try:
             await aioproc.log_process(cmd, logger, prefix=name)
         except Exception:
-            logger.exception("Can't execute %s hook: %s", name, tools.cmdfmt(cmd))
+            logger.exception("Can't execute %s hook: %s", name, cmdline.format_cmd(cmd))
 
     async def __start_process(self) -> None:
         assert self.__proc is None
         cmd = self.__make_cmd(self.__cmd)
         self.__proc = await aioproc.run_process(cmd)
-        get_logger(0).info("Started streamer pid=%d: %s", self.__proc.pid, tools.cmdfmt(cmd))
+        get_logger(0).info("Started streamer pid=%d: %s", self.__proc.pid, cmdline.format_cmd(cmd))
 
     async def __kill_process(self) -> None:
         if self.__proc:

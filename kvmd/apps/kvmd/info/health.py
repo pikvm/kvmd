@@ -36,6 +36,7 @@ from .... import tools
 from .... import aiotools
 from .... import aioproc
 from .... import aiofs
+from .... import cmdline
 
 from .base import BaseInfoSubmanager
 
@@ -172,10 +173,11 @@ class HealthInfoSubmanager(BaseInfoSubmanager):
         try:
             text = (await aioproc.read_process(cmd, err_to_null=True))[1]
         except Exception:
-            get_logger(0).exception("Error while executing: %s", tools.cmdfmt(cmd))
+            get_logger(0).exception("Error while executing: %s", cmdline.format_cmd(cmd))
             return None
         try:
             return parser(text)
         except Exception as ex:
-            get_logger(0).error("Can't parse [ %s ] output: %r: %s", tools.cmdfmt(cmd), text, tools.efmt(ex))
+            get_logger(0).error("Can't parse [ %s ] output: %r: %s",
+                                cmdline.format_cmd(cmd), text, tools.efmt(ex))
             return None

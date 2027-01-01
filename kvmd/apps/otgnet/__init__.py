@@ -30,9 +30,9 @@ from ...logging import get_logger
 
 from ...yamlconf import Section
 
-from ... import tools
 from ... import aioproc
 from ... import usb
+from ... import cmdline
 
 from .. import init
 
@@ -76,7 +76,7 @@ class _Service:  # pylint: disable=too-many-instance-attributes
         self.__forward_iface: str = config.otgnet.firewall.forward_iface
 
         def build_cmd(key: str) -> list[str]:
-            return tools.build_cmd(
+            return cmdline.build_cmd(
                 getattr(config.otgnet.commands, key),
                 getattr(config.otgnet.commands, f"{key}_remove"),
                 getattr(config.otgnet.commands, f"{key}_append"),
@@ -135,7 +135,7 @@ class _Service:  # pylint: disable=too-many-instance-attributes
         cmd = ctl.get_command(direct)
         if not cmd:
             return True
-        logger.info("CMD: %s", tools.cmdfmt(cmd))
+        logger.info("CMD: %s", cmdline.format_cmd(cmd))
         try:
             return (not (await aioproc.log_process(cmd, logger)).returncode)
         except Exception as ex:

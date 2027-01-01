@@ -29,6 +29,7 @@ from ...logging import get_logger
 from ... import tools
 from ... import aiotools
 from ... import aioproc
+from ... import cmdline
 
 from ...yamlconf import Section
 from ...yamlconf import Option
@@ -80,7 +81,7 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
                 raise RuntimeError(f"Custom command error: retcode={proc.returncode}")
         except Exception as ex:
             get_logger(0).error("Can't run custom command [ %s ]: %s",
-                                tools.cmdfmt(self.__cmd), tools.efmt(ex))
+                                cmdline.format_cmd(self.__cmd), tools.efmt(ex))
             raise GpioDriverOfflineError(self)
 
     def __str__(self) -> str:
