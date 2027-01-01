@@ -31,6 +31,7 @@ from ....logging import get_logger
 from .... import env
 from .... import aiotools
 from .... import aioproc
+from .... import aiofs
 
 from .... import __version__
 
@@ -93,7 +94,7 @@ class SystemInfoSubmanager(BaseInfoSubmanager):
         if name not in self.__dt_cache:
             path = os.path.join(f"{env.PROCFS_PREFIX}/proc/device-tree", name)
             try:
-                value = (await aiotools.read_file(path)).strip(" \t\r\n\0")
+                value = (await aiofs.read_file(path)).strip(" \t\r\n\0")
                 self.__dt_cache[name] = (value.upper() if upper else value)
             except Exception as ex:
                 get_logger(0).error("Can't read DT %s from %s: %s", name, path, ex)
@@ -102,7 +103,7 @@ class SystemInfoSubmanager(BaseInfoSubmanager):
 
     async def __read_platform_file(self) -> dict:
         try:
-            text = await aiotools.read_file(self.__platform_path)
+            text = await aiofs.read_file(self.__platform_path)
             parsed: dict[str, str] = {}
             for row in text.split("\n"):
                 row = row.strip()

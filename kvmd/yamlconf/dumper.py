@@ -36,7 +36,7 @@ from ruamel.yaml.nodes import MappingNode
 from ruamel.yaml.comments import CommentedMap
 from ruamel.yaml.representer import RoundTripRepresenter
 
-from .. import tools
+from .. import fs
 
 from . import ConfigError
 from . import Hint
@@ -196,7 +196,7 @@ def dump_yaml(data: Any, only_changed: bool=False, colored: bool=False) -> str:
 def override_yaml_file(path: str, validator: Callable[[str], None]) -> Generator[Any]:
     handler = _YamlHandler()
     handler.Representer = _ConfigRepresenter  # noqa vulture-ignore
-    with tools.atomic_file_edit(path) as tmp_path:
+    with fs.atomic_file_edit(path) as tmp_path:
         # ruamel.yaml can't keep comments for an empty file
         # but there is a trick: we can create a new CommentedMap()
         # and assign the entire file content to it as comment.

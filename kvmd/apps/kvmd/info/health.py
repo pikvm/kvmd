@@ -35,6 +35,7 @@ from .... import env
 from .... import tools
 from .... import aiotools
 from .... import aioproc
+from .... import aiofs
 
 from .base import BaseInfoSubmanager
 
@@ -99,7 +100,7 @@ class HealthInfoSubmanager(BaseInfoSubmanager):
     async def __get_cpu_temp(self) -> (float | None):
         temp_path = f"{env.SYSFS_PREFIX}/sys/class/thermal/thermal_zone0/temp"
         try:
-            return int((await aiotools.read_file(temp_path)).strip()) / 1000
+            return int((await aiofs.read_file(temp_path)).strip()) / 1000
         except Exception as ex:
             get_logger(0).error("Can't read CPU temp from %s: %s", temp_path, ex)
             return None

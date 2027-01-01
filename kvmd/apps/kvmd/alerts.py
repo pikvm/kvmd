@@ -37,6 +37,7 @@ from ...clients.pst import PstClient
 
 from ... import tools
 from ... import aiotools
+from ... import aiofs
 
 
 # =====
@@ -54,7 +55,7 @@ class _StorageContext:
         get_logger(0).info("Acking '%s' ...", name)
         path = os.path.join(self.__path, name + self.__S_ACK)
         data = {"ack_ts": int(time.time())}
-        await aiotools.write_file(path, json.dumps(data))
+        await aiofs.write_file(path, json.dumps(data))
 
     async def is_raised(self, name: str) -> bool:
         tools.check_name(name)
@@ -66,7 +67,7 @@ class _StorageContext:
 
         path = os.path.join(self.__path, name + self.__S_EVENT)
         try:
-            data = json.loads(await aiotools.read_file(path))
+            data = json.loads(await aiofs.read_file(path))
             start_ts = float(data.get("start_ts", 0))
         except FileNotFoundError:
             return False

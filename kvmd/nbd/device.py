@@ -38,7 +38,7 @@ from ..logging import get_logger
 
 from .. import env
 from .. import tools
-from .. import aiotools
+from .. import aiofs
 
 from .errors import NbdBoundError
 from .errors import NbdDeviceError
@@ -111,7 +111,7 @@ class NbdDevice:
         aps = self.__get_attr_paths()
         if os.path.exists(aps.pid):
             try:
-                await aiotools.write_file(aps.disconnect, "\n")
+                await aiofs.write_file(aps.disconnect, "\n")
                 get_logger(0).info("Forced disconnection triggered via the Sysfs")
             except Exception as ex:
                 if not tools.is_oserror(ex, errno.ENOLINK):

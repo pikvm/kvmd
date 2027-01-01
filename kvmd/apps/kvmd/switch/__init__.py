@@ -34,6 +34,7 @@ from ....inotify import Inotify
 from ....clients.pst import PstClient
 
 from .... import aiotools
+from .... import aiofs
 
 from .types import Edid
 from .types import Edids
@@ -333,7 +334,7 @@ class Switch:  # pylint: disable=too-many-public-methods
                         key: await getattr(ctx, f"read_{key}")()
                         for key in self.__X_ALL
                     }
-                    data_hex = await aiotools.read_file(self.__default_edid_path)
+                    data_hex = await aiofs.read_file(self.__default_edid_path)
                     values["edids"].set_default(data_hex)
             except Exception:
                 get_logger(0).exception("Can't load configs")
@@ -352,7 +353,7 @@ class Switch:  # pylint: disable=too-many-public-methods
             async with self.__lock:
                 edids = self.__cache.get_edids()
                 try:
-                    data_hex = await aiotools.read_file(self.__default_edid_path)
+                    data_hex = await aiofs.read_file(self.__default_edid_path)
                     edids.set_default(data_hex)
                 except Exception:
                     logger.exception("Can't read default EDID, ignoring ...")

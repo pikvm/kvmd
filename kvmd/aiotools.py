@@ -34,20 +34,7 @@ from typing import Coroutine
 from typing import TypeVar
 from typing import Any
 
-import aiofiles
-
 from .logging import get_logger
-
-
-# =====
-async def read_file(path: str) -> str:
-    async with aiofiles.open(path) as file:
-        return (await file.read())
-
-
-async def write_file(path: str, text: str) -> None:
-    async with aiofiles.open(path, "w") as file:
-        await file.write(text)
 
 
 # =====

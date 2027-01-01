@@ -35,6 +35,7 @@ from ...inotify import Inotify
 
 from ... import tools
 from ... import aiotools
+from ... import aiofs
 from ... import usb
 
 from ...yamlconf import Section
@@ -178,10 +179,10 @@ class Plugin(BaseUserGpioDriver):
 
     async def __set_udc_enabled(self, enabled: bool) -> None:
         udc = (self.__udc if enabled else "\n")
-        await aiotools.write_file(self.__udc_path, udc)
+        await aiofs.write_file(self.__udc_path, udc)
 
     async def __is_udc_enabled(self) -> bool:
-        udc = await aiotools.read_file(self.__udc_path)
+        udc = await aiofs.read_file(self.__udc_path)
         return bool(udc.strip())
 
     def __str__(self) -> str:

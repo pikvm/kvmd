@@ -39,6 +39,7 @@ from ...validators.auth import valid_user
 from ...logging import get_logger
 
 from ... import tools
+from ... import fs
 
 from . import BaseAuthService
 
@@ -88,7 +89,7 @@ class Plugin(BaseAuthService):
         logger = get_logger(0)
         passwd = self.__make_passwd()
         try:
-            with tools.atomic_file_put(self.__path, self.__mode) as path:
+            with fs.atomic_file_put(self.__path, self.__mode) as path:
                 with open(path, "w") as file:
                     json.dump({
                         "user":   self.__user,

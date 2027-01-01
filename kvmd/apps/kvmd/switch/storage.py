@@ -31,7 +31,7 @@ from ....logging import get_logger
 
 from ....clients.pst import PstClient
 
-from .... import aiotools
+from .... import aiofs
 
 from .types import Edid
 from .types import Edids
@@ -104,7 +104,7 @@ class StorageContext:
             return  # Don't write the same data
         path = os.path.join(self.__path, name)
         get_logger(0).info("Writing '%s' ...", name)
-        await aiotools.write_file(path, json.dumps(kvs))
+        await aiofs.write_file(path, json.dumps(kvs))
 
     # =====
 
@@ -146,7 +146,7 @@ class StorageContext:
     async def __read_json_keyvals(self, name: str, int_keys: bool=False) -> dict:
         path = os.path.join(self.__path, name)
         try:
-            kvs: dict = json.loads(await aiotools.read_file(path))
+            kvs: dict = json.loads(await aiofs.read_file(path))
         except FileNotFoundError:
             kvs = {}
         if int_keys:

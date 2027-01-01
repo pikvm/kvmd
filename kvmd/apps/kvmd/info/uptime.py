@@ -29,6 +29,7 @@ from ....logging import get_logger
 
 from .... import env
 from .... import aiotools
+from .... import aiofs
 
 from .base import BaseInfoSubmanager
 
@@ -69,7 +70,7 @@ class UptimeInfoSubmanager(BaseInfoSubmanager):
     async def __read_uptime_file(self) -> int:
         path = os.path.join(f"{env.PROCFS_PREFIX}/proc/uptime")
         try:
-            return int(float((await aiotools.read_file(path)).split()[0]))
+            return int(float((await aiofs.read_file(path)).split()[0]))
         except Exception as ex:
             get_logger(0).error("Can't read system uptime: %s", ex)
         return 0

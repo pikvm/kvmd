@@ -20,10 +20,7 @@
 # ========================================================================== #
 
 
-import os
-import tempfile
 import operator
-import contextlib
 import shlex
 
 from typing import Generator
@@ -135,42 +132,3 @@ def passwds_splitted(text: str) -> Generator[tuple[int, str]]:
         if len(ls) == 0 or ls.startswith("#"):
             continue
         yield (lineno, line)
-
-
-# =====
-@contextlib.contextmanager
-def atomic_file_edit(path: str) -> Generator[str]:
-    (tmp_fd, tmp_path) = tempfile.mkstemp(
-        prefix=f".{os.path.basename(path)}.",
-        dir=os.path.dirname(path),
-    )
-    try:
-        try:
-            st = os.stat(path)
-            with open(path, "rb") as file:
-                os.fchown(tmp_fd, st.st_uid, st.st_gid)
-                os.fchmod(tmp_fd, st.st_mode)
-                os.write(tmp_fd, file.read())
-        finally:
-            os.close(tmp_fd)
-        yield tmp_path
-        os.rename(tmp_path, path)
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
-
-
-@contextlib.contextmanager
-def atomic_file_put(path: str, mode: int) -> Generator[str]:
-    (tmp_fd, tmp_path) = tempfile.mkstemp(
-        prefix=f".{os.path.basename(path)}.",
-        dir=os.path.dirname(path),
-    )
-    try:
-        os.close(tmp_fd)
-        os.chmod(tmp_path, mode)
-        yield tmp_path
-        os.rename(tmp_path, path)
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)

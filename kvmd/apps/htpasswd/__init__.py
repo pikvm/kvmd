@@ -36,7 +36,7 @@ from ...validators.auth import valid_passwd
 
 from ...crypto import KvmdHtpasswdFile
 
-from ... import tools
+from ... import fs
 
 from .. import init
 
@@ -52,7 +52,7 @@ def _get_htpasswd_path(config: Section) -> str:
 @contextlib.contextmanager
 def _get_htpasswd_for_write(config: Section) -> Generator[KvmdHtpasswdFile]:
     path = _get_htpasswd_path(config)
-    with tools.atomic_file_edit(path) as tmp_path:
+    with fs.atomic_file_edit(path) as tmp_path:
         htpasswd = KvmdHtpasswdFile(tmp_path)
         yield htpasswd
         htpasswd.save()
