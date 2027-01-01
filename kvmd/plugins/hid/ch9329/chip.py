@@ -25,9 +25,11 @@ import contextlib
 
 from typing import Generator
 
+from ....errors import BaseError
+
 
 # =====
-class ChipResponseError(Exception):
+class ChipResponseError(BaseError):
     pass
 
 

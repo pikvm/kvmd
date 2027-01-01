@@ -38,6 +38,7 @@ import aiofiles.base
 
 from ...logging import get_logger
 
+from ...errors import BaseError
 from ...errors import OperationError
 from ...errors import IsBusyError
 
@@ -54,7 +55,7 @@ from .. import get_plugin_class
 
 
 # =====
-class MsdError(Exception):
+class MsdError(BaseError):
     pass
 
 
@@ -63,43 +64,35 @@ class MsdOperationError(OperationError, MsdError):
 
 
 class MsdIsBusyError(IsBusyError, MsdError):
-    def __init__(self) -> None:
-        super().__init__("Performing another MSD operation, please try again later")
+    _DEFAULT_MSG = "Performing another MSD operation, please try again later"
 
 
 class MsdOfflineError(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("MSD is not found")
+    _DEFAULT_MSG = "MSD is not found"
 
 
 class MsdConnectedError(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("MSD is connected to Server, but shouldn't for this operation")
+    _DEFAULT_MSG = "MSD is connected to Server, but shouldn't for this operation"
 
 
 class MsdDisconnectedError(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("MSD is disconnected from Server, but should be for this operation")
+    _DEFAULT_MSG = "MSD is disconnected from Server, but should be for this operation"
 
 
 class MsdImageNotSelected(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("The image is not selected")
+    _DEFAULT_MSG = "The image is not selected"
 
 
 class MsdUnknownImageError(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("The image is not found in the storage")
+    _DEFAULT_MSG = "The image is not found in the storage"
 
 
 class MsdImageExistsError(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("This image is already exists")
+    _DEFAULT_MSG = "This image is already exists"
 
 
 class MsdImageStaticError(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("This image can't be removed")
+    _DEFAULT_MSG = "This image can't be removed"
 
 
 # =====

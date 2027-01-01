@@ -28,7 +28,7 @@ from typing import Self
 
 import serial
 
-from .... import tools
+from ....errors import BaseError
 
 from .types import Edid
 from .types import Colors
@@ -49,9 +49,8 @@ from .proto import BodySetQuirks
 
 
 # =====
-class DeviceError(Exception):
-    def __init__(self, ex: Exception):
-        super().__init__(tools.efmt(ex))
+class DeviceError(BaseError):
+    pass
 
 
 class Device:

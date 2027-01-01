@@ -23,11 +23,13 @@
 import importlib
 import functools
 
+from ..errors import BaseError
+
 from ..yamlconf import Section
 
 
 # =====
-class UnknownPluginError(Exception):
+class UnknownPluginError(BaseError):
     pass
 
 

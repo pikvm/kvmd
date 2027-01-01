@@ -27,12 +27,14 @@ from typing import AsyncGenerator
 
 import aiohttp
 
+from ..errors import BaseError
+
 from .. import htclient
 from .. import htserver
 
 
 # =====
-class PstError(Exception):
+class PstError(BaseError):
     pass
 
 

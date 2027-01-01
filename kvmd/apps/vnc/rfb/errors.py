@@ -20,14 +20,13 @@
 # ========================================================================== #
 
 
-from .... import tools
+from ....errors import BaseError
 
 
 # =====
-class RfbError(Exception):
+class RfbError(BaseError):
     pass
 
 
 class RfbConnectionError(RfbError):
-    def __init__(self, msg: str, ex: Exception) -> None:
-        super().__init__(f"{msg}: {tools.efmt(ex)}")
+    pass

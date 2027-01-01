@@ -46,23 +46,19 @@ from ...yamlconf import Section
 
 # =====
 class GpioChannelNotFoundError(GpioOperationError):
-    def __init__(self) -> None:
-        super().__init__("GPIO channel is not found")
+    _DEFAULT_MSG = "GPIO channel is not found"
 
 
 class GpioSwitchNotSupported(GpioOperationError):
-    def __init__(self) -> None:
-        super().__init__("This GPIO channel does not support switching")
+    _DEFAULT_MSG = "This GPIO channel does not support switching"
 
 
 class GpioPulseNotSupported(GpioOperationError):
-    def __init__(self) -> None:
-        super().__init__("This GPIO channel does not support pulsing")
+    _DEFAULT_MSG = "This GPIO channel does not support pulsing"
 
 
 class GpioChannelIsBusyError(IsBusyError, GpioError):
-    def __init__(self) -> None:
-        super().__init__("Performing another GPIO operation on this channel, please try again later")
+    _DEFAULT_MSG = "Performing another GPIO operation on this channel, please try again later"
 
 
 # =====

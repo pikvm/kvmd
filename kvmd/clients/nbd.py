@@ -25,6 +25,8 @@ from typing import Any
 
 import aiohttp
 
+from ..errors import BaseError
+
 from ..nbd.types import NbdImage
 from ..nbd.types import NbdRunningEvent
 from ..nbd.types import NbdStoppedEvent
@@ -44,7 +46,7 @@ from .. import htserver
 
 
 # =====
-class NbdClientError(Exception):
+class NbdClientError(BaseError):
     pass
 
 

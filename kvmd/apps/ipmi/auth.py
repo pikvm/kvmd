@@ -26,12 +26,14 @@ import time
 
 from ...logging import get_logger
 
+from ...errors import BaseError
+
 from ... import tools
 from ... import fs
 
 
 # =====
-class IpmiPasswdError(Exception):
+class IpmiPasswdError(BaseError):
     def __init__(self, path: str, lineno: int, msg: str) -> None:
         super().__init__(f"Syntax error at {path}:{lineno}: {msg}")
 

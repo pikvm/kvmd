@@ -27,6 +27,7 @@ from typing import AsyncGenerator
 
 from ....logging import get_logger
 
+from ....errors import BaseError
 from ....errors import OperationError
 
 from ....inotify import Inotify
@@ -59,7 +60,7 @@ from .storage import Storage
 
 
 # =====
-class SwitchError(Exception):
+class SwitchError(BaseError):
     pass
 
 
@@ -68,8 +69,7 @@ class SwitchOperationError(OperationError, SwitchError):
 
 
 class SwitchUnknownEdidError(SwitchOperationError):
-    def __init__(self) -> None:
-        super().__init__("No specified EDID ID found")
+    _DEFAULT_MSG = "No specified EDID ID found"
 
 
 # =====

@@ -26,9 +26,11 @@ import errno
 
 import netifaces
 
+from .errors import BaseError
+
 
 # =====
-class NoIfacesError(Exception):
+class NoIfacesError(BaseError):
     pass
 
 

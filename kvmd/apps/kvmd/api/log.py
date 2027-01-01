@@ -36,8 +36,7 @@ from ..logreader import LogReader
 
 # =====
 class LogReaderDisabledError(OperationError):
-    def __init__(self) -> None:
-        super().__init__("LogReader is disabled")
+    _DEFAULT_MSG = "LogReader is disabled"
 
 
 class LogApi:

@@ -39,8 +39,7 @@ from . import BaseMsd
 
 # =====
 class MsdDisabledError(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("MSD is disabled")
+    _DEFAULT_MSG = "MSD is disabled"
 
 
 # =====

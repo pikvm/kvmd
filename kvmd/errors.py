@@ -20,9 +20,37 @@
 # ========================================================================== #
 
 
-class OperationError(Exception):
+# =====
+class BaseError(Exception):
+    _DEFAULT_MSG = ""
+
+    def __str__(self) -> str:
+        match self.args:
+            case ():
+                return self._DEFAULT_MSG
+            case (str(), *_) if self._DEFAULT_MSG:
+                args = self.args
+            case _ if self._DEFAULT_MSG:
+                args = (self._DEFAULT_MSG, *self.args)
+            case _:
+                args = self.args
+
+        msg: list[str] = []
+        for arg in args:
+            match arg:
+                case str() | int() | float() | list() | tuple():
+                    arg = str(arg)
+                case bytes() | bytearray():
+                    arg = repr(arg)
+                case _:
+                    arg = f"{type(arg).__name__}: {arg}"
+            msg.append(arg)
+        return ": ".join(msg)
+
+
+class OperationError(BaseError):
     pass
 
 
-class IsBusyError(Exception):
+class IsBusyError(BaseError):
     pass
