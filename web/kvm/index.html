@@ -1072,7 +1072,7 @@
         <div class="menu-item menu-button" href="#"><img class="feature-disabled" id="stream-ocr-led" src="../share/svg/led-gear.svg"><span>Text</span>
         </div>
         <div class="hidden menu" id="text-menu" style="width: 360px">
-          <div class="text"><b>Paste text as keypress sequence<br></b><sub>Please note that PiKVM cannot switch the keyboard layout</sub></div>
+          <div class="text"><b>Paste text as keypress sequence<br></b><sub id="hid-pak-layout-hint">Please note that PiKVM cannot switch the keyboard layout</sub><sub id="hid-pak-ko-hint" hidden>Check that the remote Korean IME is in English (A) mode.</sub></div>
           <hr>
           <div class="text" style="margin-right: 20px">
             <textarea id="hid-pak-text" data-wm-menu-focus placeholder="Enter your text here"></textarea>
@@ -1819,8 +1819,18 @@
                   </div>
                 </div>
                     <div class="spacer-fixed"></div>
+                <div class="key ko-key small" data-keypad-code="Lang2">
+                  <div class="label">한자
+                  </div>
+                </div>
+                    <div class="spacer-fixed"></div>
                 <div class="key wide-4" data-keypad-code="Space">
                   <div class="label">
+                  </div>
+                </div>
+                    <div class="spacer-fixed"></div>
+                <div class="key ko-key small" data-keypad-code="Lang1">
+                  <div class="label">한/영
                   </div>
                 </div>
                     <div class="spacer-fixed"></div>
@@ -2479,8 +2489,18 @@
                   </div>
                 </div>
                     <div class="spacer"></div>
+                <div class="key ko-key small" data-keypad-code="Lang2">
+                  <div class="label">한자
+                  </div>
+                </div>
+                    <div class="spacer"></div>
                 <div class="key " data-keypad-code="Space" style="width: 190px">
                   <div class="label">
+                  </div>
+                </div>
+                    <div class="spacer"></div>
+                <div class="key ko-key small" data-keypad-code="Lang1">
+                  <div class="label">한/영
                   </div>
                 </div>
                     <div class="spacer"></div>
