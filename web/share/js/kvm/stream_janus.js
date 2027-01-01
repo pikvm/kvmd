@@ -45,6 +45,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 	var __retry_ensure_timeout = null;
 	var __retry_emsg_timeout = null;
 	var __info_interval = null;
+	var __key_kick_timeout = null;
 
 	var __state = null;
 	var __ice = null;
@@ -54,13 +55,23 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 	var __audio_vu = null;
 
 	var __has_mic = false;
-	var __use_mic = null;
+	var __mic = {"selected": null, "ready": null};
 	var __use_mic_raw = false;
 	var __mic_vu = null;
 
 	var __has_camera = false;
-	var __use_camera = null;
-	var __camera_req = null;
+	var __camera = {"selected": null, "ready": null};
+	var __camera_feat_req = null; // What uStreamer offers in FEATURES
+	var __camera_req = null; // What we've requested in WATCH
+
+	var __watching = false; // WATCH was sent for the current session
+	var __watch_mic = null;
+	var __watch_camera = null;
+	var __camera_dirty = false; // Camera state changed while WATCH was held
+
+	var __first_watch = true;
+	var __watch_wait_timeout = null;
+	var __after_refills = null;
 
 	var __orient = 0;
 
@@ -87,12 +98,20 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		}
 	};
 
+	var __restartIfWatching = function() {
+		// Until WATCH is sent the choice is just remembered: it will be sent
+		// with the WATCH itself, so there is nothing to renegotiate yet.
+		if (__watching) {
+			__destroyJanus();
+		}
+	};
+
 	self.setAudioVolume = function(volume) {
 		let prev = !!__use_audio;
 		__use_audio = volume;
 		$("stream-video").volume = volume / 100;
 		if (__has_audio && (prev !== !!__use_audio)) {
-			__destroyJanus();
+			__restartIfWatching();
 		}
 	};
 
@@ -108,85 +127,94 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 
 	var __refillDevices = function(input, id, apply_cb) {
 		let el = $(`stream-${input}-selector`);
+		let turn = (el.__janus_turn || 0) + 1;
+		el.__janus_turn = turn;
+		if (!id) {
+			return; // Invalidate any lookup for the disabled input
+		}
 		if (id === ".__default__") {
 			__setDevice(el, input, id);
 			apply_cb(id);
 		}
 		let av = (input === "mic" ? "audio" : "video");
-		let turn = (el.__janus_turn || 0) + 1; // Drop previous parallel results
-		el.__janus_turn = turn;
 		_Janus.listDevices(function(devices) {
-			if (turn >= el.__janus_turn) {
-				el.options.length = 1;
-				let found = false;
-				for (let dev of devices) {
-					if (dev.kind === av + "input") {
-						tools.selector.addOption(el, dev.label, dev.deviceId);
-						if (dev.deviceId === id) {
-							found = true;
-						}
-					}
-				}
-				if (!found && id !== ".__default__") {
-					id = ".__default__";
-					found = true;
-				}
-				if (found) {
-					__setDevice(el, input, id);
-					apply_cb(id);
+			if (turn !== el.__janus_turn) {
+				return;
+			}
+			el.options.length = 1;
+			let found = false;
+			for (let dev of devices) {
+				if (dev.kind === av + "input") {
+					tools.selector.addOption(el, dev.label, dev.deviceId);
+					found ||= (dev.deviceId === id);
 				}
 			}
+			let resolved = (found ? id : ".__default__");
+			el.value = resolved;
+			if (id !== ".__default__") {
+				__setDevice(el, input, resolved);
+				apply_cb(resolved);
+			}
 		}, {[av]: true});
+	};
+
+	var __hasPendingInput = function() {
+		return (
+			(__has_mic && __mic.selected !== __mic.ready)
+			|| (__has_camera && __camera.selected !== __camera.ready)
+		);
+	};
+
+	var __cancelWatchWait = function() {
+		clearTimeout(__watch_wait_timeout);
+		__watch_wait_timeout = null;
+		__after_refills = null;
+	};
+
+	var __sendAfterRefills = function() {
+		let send = __after_refills;
+		__cancelWatchWait();
+		send();
+	};
+
+	var __setInput = function(input, device, id, reload, is_supported, get_watched) {
+		if (device.selected !== id) {
+			device.selected = id;
+			device.ready = null;
+			__refillDevices(input, id, function(resolved) {
+				device.selected = resolved;
+				device.ready = resolved;
+				if (is_supported() && get_watched() !== resolved) {
+					__restartIfWatching();
+				}
+				if (__after_refills && !__hasPendingInput()) {
+					__sendAfterRefills();
+				}
+			});
+		}
+		if (is_supported() && (reload || (!id && get_watched()))) {
+			__restartIfWatching();
+		}
+		if (__after_refills && !__hasPendingInput()) {
+			__sendAfterRefills();
+		}
 	};
 
 	self.setMicRaw = function(raw) {
 		if (__use_mic_raw !== !!raw) {
 			__use_mic_raw = !!raw;
-			if (__has_mic && __use_mic) {
-				__destroyJanus(); // The constraints are negotiated with the offer
+			if (__watch_mic) {
+				__restartIfWatching(); // The constraints are negotiated with the offer
 			}
 		}
 	};
 
 	self.setMicDevice = function(mic, reload=false) {
-		// The choice is remembered even before the features are known: this happens
-		// right after switching the video mode, when the UI applies its state to the
-		// fresh streamer. Only the restart needs the working session
-		if (__use_mic !== mic) {
-			if (mic) {
-				__refillDevices("mic", mic, function(id) {
-					__use_mic = id;
-					if (__has_mic) {
-						__destroyJanus();
-					}
-				});
-			} else {
-				__use_mic = null;
-			}
-			reload = true;
-		}
-		if (reload && __has_mic) {
-			__destroyJanus();
-		}
+		__setInput("mic", __mic, mic || null, reload, () => __has_mic, () => __watch_mic);
 	};
 
 	self.setCameraDevice = function(camera, reload=false) {
-		if (__use_camera !== camera) {
-			if (camera) {
-				__refillDevices("camera", camera, function(id) {
-					__use_camera = id;
-					if (__has_camera) {
-						__destroyJanus();
-					}
-				});
-			} else {
-				__use_camera = null;
-			}
-			reload = true;
-		}
-		if (reload && __has_camera) {
-			__destroyJanus();
-		}
+		__setInput("camera", __camera, camera || null, reload, () => __has_camera, () => __watch_camera);
 	};
 
 	self.getName = function() {
@@ -194,7 +222,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		if (__has_audio && !!__use_audio) {
 			name += " + Audio";
 		}
-		if (__has_mic && __use_mic) {
+		if (__watch_mic) {
 			name += " + Mic";
 		}
 		if (__camera_req !== null) {
@@ -313,6 +341,13 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 		}
 		__stopRetryEmsgInterval();
 		__stopInfoInterval();
+		__stopKeyKick();
+		__watching = false;
+		__watch_mic = null;
+		__watch_camera = null;
+		__camera_req = null;
+		__cancelWatchWait();
+		__camera_dirty = false;
 		if (__handle) {
 			__logInfo("uStreamer detaching ...:", __handle.getPlugin(), __handle.getId());
 			__handle.detach();
@@ -403,9 +438,14 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 
 			"webrtcState": function(up) {
 				__logInfo("Janus says our WebRTC PeerConnection is", (up ? "up" : "down"), "now");
-				/*if (up) {
-					__sendKeyRequired();
-				}*/
+				if (up) {
+					// The PeerConnection is up only now, so any keyframe the encoder
+					// produced during negotiation was not delivered to us. Without
+					// a fresh one the video stays black (gop=0 means no periodic IDR).
+					__startKeyKick();
+				} else {
+					__stopKeyKick();
+				}
 			},
 
 			"onmessage": function(msg, jsep) {
@@ -427,10 +467,13 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 						tools.feature.setEnabled($("stream-camera"), (__has_camera = (f.camera && f.camera.enabled)));
 						tools.feature.setEnabled($("stream-multimedia"), (__has_audio || __has_mic || __has_camera));
 						__ice = f.ice;
-						__camera_req = ((__has_camera && __use_camera && f.camera.request) ? f.camera.request : null);
+						__camera_feat_req = ((__has_camera && f.camera.request) ? f.camera.request : null);
+						__camera_dirty = false; // This is the fresh state
 						__sendWatch();
 					} else if (msg.result.status === "camera") {
-						if (__has_camera && __use_camera) {
+						if (!__watching) {
+							__camera_dirty = __has_camera; // FEATURES camera.request is stale now
+						} else if (__has_camera && __camera.ready) {
 							let action = msg.result.camera.action;
 							if (action === "online" && __camera_req === null) {
 								__destroyJanus();
@@ -464,10 +507,10 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 					let audio = (__has_audio && !!__use_audio);
 
 					let mic = null;
-					if (__has_mic && __use_mic) {
+					if (__watch_mic) {
 						mic = {};
-						if (__use_mic !== ".__default__") {
-							mic["deviceId"] = {"exact": __use_mic};
+						if (__watch_mic !== ".__default__") {
+							mic["deviceId"] = {"exact": __watch_mic};
 						}
 						if (tools.browser.is_safari && __use_mic_raw) {
 							mic["noiseSuppression"] = false;
@@ -486,8 +529,8 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 							"height": {"min": h, "ideal": h, "max": h},
 							"frameRate": {"ideal": __camera_req.fps, "max": 30},
 						};
-						if (__use_camera !== ".__default__") {
-							camera["deviceId"] = {"exact": __use_camera};
+						if (__watch_camera !== ".__default__") {
+							camera["deviceId"] = {"exact": __watch_camera};
 						}
 					}
 
@@ -518,10 +561,13 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 							let restart = function() {
 								try {
 									if (error?.name === "OverconstrainedError") {
-										if (__has_mic && __use_mic) {
+										// A setter may restart Janus and clear both WATCH selections.
+										let reset_mic = (__watch_mic && __mic.selected === __watch_mic);
+										let reset_camera = (__watch_camera && __camera.selected === __watch_camera);
+										if (reset_mic) {
 											self.setMicDevice(".__default__", true);
 										}
-										if (__has_camera && __use_camera) {
+										if (reset_camera) {
 											self.setCameraDevice(".__default__", true);
 										}
 									}
@@ -618,6 +664,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 			"oncleanup": function() {
 				__logInfo("Got a cleanup notification");
 				__stopInfoInterval();
+				__stopKeyKick();
 			},
 		});
 	};
@@ -634,6 +681,63 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 			clearInterval(__info_interval);
 		}
 		__info_interval = null;
+	};
+
+	var __getDecodedFrames = function() {
+		// https://wiki.whatwg.org/wiki/Video_Metrics
+		let el = $("stream-video");
+		if (el.webkitDecodedFrameCount !== undefined) {
+			return el.webkitDecodedFrameCount;
+		} else if (el.mozPaintedFrames !== undefined) {
+			return el.mozPaintedFrames;
+		} else if (el.getVideoPlaybackQuality) {
+			return el.getVideoPlaybackQuality().totalVideoFrames;
+		}
+		return null;
+	};
+
+	var __startKeyKick = function() {
+		// Fast, bounded keyframe requests until the first frame is decoded.
+		// Don't rely on browser PLI (broken in Chromium 147, pikvm/pikvm#1656)
+		// or on the 1s bitrate-based fallback in __updateInfo() which needs
+		// a couple of seconds of stats before it kicks in.
+		__stopKeyKick();
+		const delays = [250, 250, 500, 500, 1000]; // Then give up, __updateInfo() takes over
+		let base = __getDecodedFrames();
+		let attempt = 0;
+		let isShown = function() {
+			let frames = __getDecodedFrames();
+			if (frames !== null && base !== null && frames < base) {
+				base = frames; // The element was reset (new srcObject)
+			}
+			return (
+				(frames !== null && base !== null && frames > base)
+				|| $("stream-video").readyState >= 2 // HAVE_CURRENT_DATA
+			);
+		};
+		let kick = function() {
+			__key_kick_timeout = null;
+			if (__handle === null || isShown()) {
+				__logInfo("Keyframe kick finished after", attempt, "request(s)");
+				return;
+			}
+			if (attempt === 0) {
+				__logInfo("Requesting keyframe until the first video frame ...");
+			}
+			__handle.send({"message": {"request": "key_required"}});
+			if (attempt < delays.length) {
+				__key_kick_timeout = setTimeout(kick, delays[attempt]);
+			}
+			++attempt;
+		};
+		kick();
+	};
+
+	var __stopKeyKick = function() {
+		if (__key_kick_timeout !== null) {
+			clearTimeout(__key_kick_timeout);
+		}
+		__key_kick_timeout = null;
 	};
 
 	var __stopRetryEmsgInterval = function() {
@@ -668,14 +772,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 					}
 				}
 
-				// https://wiki.whatwg.org/wiki/Video_Metrics
-				let frames = null;
-				let el = $("stream-video");
-				if (el.webkitDecodedFrameCount !== undefined) {
-					frames = el.webkitDecodedFrameCount;
-				} else if (el.mozPaintedFrames !== undefined) {
-					frames = el.mozPaintedFrames;
-				}
+				let frames = __getDecodedFrames();
 				if (frames !== null) {
 					let fps = Math.max(0, frames - __frames);
 					info += ` / ${fps} dyn.fps`;
@@ -714,16 +811,52 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 
 	var __sendWatch = function() {
 		if (__handle) {
-			let audio = (__has_audio && !!__use_audio);
-			let mic = (__has_mic && __use_mic ? __use_mic : null);
-			__logInfo(`Sending WATCH(orient=${__orient}, audio=${audio}, mic=${mic}, camera=${__camera_req}) ...`);
-			__handle.send({"message": {"request": "watch", "params": {
-				"orientation": __orient,
-				"audio": audio,
-				"mic": !!mic,
-				"camera": !!__camera_req,
-			}}});
-			__watchHook();
+			let handle = __handle;
+			// The hook may hold the first WATCH until the UI knows the final multimedia
+			// choice (the "continue with multimedia?" confirmation). The params are read
+			// only then, so the stream is negotiated once with the right tracks.
+			let do_send = function() {
+				if (__handle !== handle) {
+					return; // The session was replaced while waiting
+				}
+				if (__camera_dirty) {
+					// Refresh camera.request; FEATURES will call __sendWatch() again
+					__camera_dirty = false;
+					__logInfo("Camera changed while waiting, sending FEATURES again ...");
+					__handle.send({"message": {"request": "features"}});
+					return;
+				}
+				let audio = (__has_audio && !!__use_audio);
+				__watch_mic = (__has_mic ? __mic.ready : null);
+				__camera_req = ((__has_camera && __camera.ready) ? __camera_feat_req : null);
+				__watch_camera = (__camera_req ? __camera.ready : null);
+				__logInfo(`Sending WATCH(orient=${__orient}, audio=${audio}, mic=${__watch_mic}, camera=${__camera_req}) ...`);
+				__first_watch = false;
+				__watching = true;
+				handle.send({"message": {"request": "watch", "params": {
+					"orientation": __orient,
+					"audio": audio,
+					"mic": !!__watch_mic,
+					"camera": !!__watch_camera,
+				}}});
+			};
+			let send = function() {
+				if (__handle !== handle || __after_refills) {
+					return;
+				}
+				if (__first_watch && __hasPendingInput()) {
+					// An unanswered permission prompt can stall listDevices(). At the
+					// deadline, WATCH and SDP must both omit unresolved inputs.
+					__after_refills = do_send;
+					__watch_wait_timeout = setTimeout(__sendAfterRefills, 3000);
+				} else {
+					do_send();
+				}
+			};
+			let has_mm = (__has_audio || __has_mic || __has_camera);
+			if (!__watchHook(send, has_mm)) {
+				send(); // A stale stream.js from the browser cache
+			}
 		}
 	};
 
@@ -743,6 +876,7 @@ export function JanusStreamer(__setActive, __setInactive, __setInfo, __watchHook
 
 	var __sendStop = function() {
 		__stopInfoInterval();
+		__stopKeyKick();
 		if (__handle) {
 			__logInfo("Sending STOP ...");
 			__handle.send({"message": {"request": "stop"}});
