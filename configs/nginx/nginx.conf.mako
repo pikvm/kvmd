@@ -27,6 +27,10 @@ http {
 	keepalive_timeout 10;
 	client_max_body_size 4k;
 
+	# Serve package-time gzip files without compressing responses on the device.
+	gzip_static on;
+	gzip_vary on;
+
 	client_body_temp_path	/tmp/kvmd-nginx/client_body_temp;
 	fastcgi_temp_path		/tmp/kvmd-nginx/fastcgi_temp;
 	proxy_temp_path			/tmp/kvmd-nginx/proxy_temp;
