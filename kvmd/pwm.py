@@ -67,6 +67,9 @@ class Pwm:
         self.close()
 
     def __open(self, chip: int, ch: int) -> None:
+        assert chip >= 0
+        assert ch >= 0
+
         chip_path = f"{env.SYSFS_PREFIX}/sys/class/pwm/pwmchip{chip}"
         ch_path = f"{env.SYSFS_PREFIX}/sys/class/pwm/pwmchip{chip}/pwm{ch}"
 
