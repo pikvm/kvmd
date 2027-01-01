@@ -64,3 +64,13 @@ def atomic_file_put(path: str, mode: int) -> Generator[str]:
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
+
+
+# =====
+def split_by_lines(text: str) -> Generator[tuple[int, str]]:
+    for (lineno, line) in enumerate(text.split("\n")):
+        line = line.rstrip("\r")
+        ls = line.strip()
+        if len(ls) == 0 or ls.startswith("#"):
+            continue
+        yield (lineno, line)

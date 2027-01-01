@@ -22,8 +22,6 @@
 
 import operator
 
-from typing import Generator
-from typing import TypeVar
 from typing import Any
 
 
@@ -71,16 +69,12 @@ def is_oserror(ex: Exception, *errnos: int) -> bool:
 
 
 # =====
-_DictKeyT = TypeVar("_DictKeyT")
-_DictValueT = TypeVar("_DictValueT")
+def sorted_kvs[K, V](kvs: dict[K, V]) -> list[tuple[K, V]]:
+    return sorted(kvs.items(), key=operator.itemgetter(0))
 
 
-def sorted_kvs(dct: dict[_DictKeyT, _DictValueT]) -> list[tuple[_DictKeyT, _DictValueT]]:
-    return sorted(dct.items(), key=operator.itemgetter(0))
-
-
-def swapped_kvs(dct: dict[_DictKeyT, _DictValueT]) -> dict[_DictValueT, _DictKeyT]:
-    return {value: key for (key, value) in dct.items()}
+def swapped_kvs[K, V](kvs: dict[K, V]) -> dict[V, K]:
+    return {value: key for (key, value) in kvs.items()}
 
 
 def walk_dict(kvs: Any, *path: str) -> dict:
@@ -107,13 +101,3 @@ def is_dict(kvs: Any, *path: str) -> bool:
         if not isinstance(kvs, dict):
             return False
     return True
-
-
-# =====
-def passwds_splitted(text: str) -> Generator[tuple[int, str]]:
-    for (lineno, line) in enumerate(text.split("\n")):
-        line = line.rstrip("\r")
-        ls = line.strip()
-        if len(ls) == 0 or ls.startswith("#"):
-            continue
-        yield (lineno, line)

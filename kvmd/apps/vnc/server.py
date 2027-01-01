@@ -49,6 +49,7 @@ from ... import tools
 from ... import aiotools
 from ... import aiofs
 from ... import network
+from ... import fs
 
 from .rfb import RfbClient
 from .rfb.stream import rfb_format_remote
@@ -564,7 +565,7 @@ class VncServer:  # pylint: disable=too-many-instance-attributes
         if self.__vncpass_enabled:
             try:
                 vncpasses: set[str] = set()
-                for (_, line) in tools.passwds_splitted(await aiofs.read_file(self.__vncpass_path)):
+                for (_, line) in fs.split_by_lines(await aiofs.read_file(self.__vncpass_path)):
                     if " -> " in line:  # Compatibility with old ipmipasswd file format
                         line = line.split(" -> ", 1)[0]
                     if len(line.strip()) > 0:
