@@ -22,9 +22,13 @@
 
 import base64
 
+from typing import Any
+
 from aiohttp.web import Request
 from aiohttp.web import Response
 from aiohttp.web import HTTPFound
+from aiohttp.web import HTTPNotFound
+from yarl import URL
 
 from ....htserver import UnauthorizedError
 from ....htserver import ForbiddenError
@@ -42,7 +46,6 @@ from ....validators.auth import valid_expire
 from ....validators.auth import valid_auth_token
 
 from ..auth import AuthManager
-
 
 # =====
 _COOKIE_AUTH_TOKEN = "auth_token"
@@ -108,6 +111,22 @@ async def check_request_auth(auth: AuthManager, exposed: HttpExposed, req: Reque
     raise UnauthorizedError()
 
 
+async def make_authlike_response(key: str, token: str|None, redirect: str|URL|None) -> Response:
+    if token:
+        if redirect is not None:
+            ex = HTTPFound(location=redirect)
+            set_cookies(ex, {key: token}, lax=True)
+            raise ex
+        resp = make_json_response()
+        set_cookies(resp, {key: token})
+        return resp
+    raise ForbiddenError()
+
+
+async def make_auth_response(token: str|None, redirect: str|URL|None) -> Response:
+    return await make_authlike_response(_COOKIE_AUTH_TOKEN, token, redirect)
+
+
 class AuthApi:
     def __init__(self, auth: AuthManager, allow_redirects: list[str]) -> None:
         self.__auth = auth
@@ -129,15 +148,7 @@ class AuthApi:
                 passwd=valid_passwd(params.get("passwd", "")),
                 expire=valid_expire(params.get("expire", "0")),
             )
-            if token:
-                if redirect:
-                    ex = HTTPFound(location=redirect)
-                    set_cookies(ex, {_COOKIE_AUTH_TOKEN: token}, lax=True)
-                    raise ex
-                resp = make_json_response()
-                set_cookies(resp, {_COOKIE_AUTH_TOKEN: token})
-                return resp
-            raise ForbiddenError()
+            return await make_auth_response(token=token, redirect=redirect)
         return make_json_response()
 
     @exposed_http("POST", "/auth/logout", allow_usc=False)
@@ -151,3 +162,33 @@ class AuthApi:
     @exposed_http("GET", "/auth/check", allow_usc=False)
     async def __check_handler(self, _: Request) -> Response:
         return make_json_response()
+
+    @exposed_http("GET", "/auth/flows", auth_required=False, allow_usc=False)
+    async def __flows_list_handler(self, _: Request) -> Response:
+        return make_json_response(result={
+            "flows": list(self.__auth.flow_managers.keys()),
+        })
+
+    @exposed_http("GET", "/auth/flow/{name}/check", auth_required=False, allow_usc=False)
+    async def __flow_check_handler(self, req: Request) -> Response:
+        name = req.match_info["name"]
+        plugin = self.__auth.flow_managers.get(name)
+        response: dict[str, Any] = {}
+        if plugin is None:
+            response.update({"enabled": False})
+        else:
+            response.update({"enabled": True})
+            # TODO: perhaps invoke the flow plugin for additional data
+            #       and merge this handler with OAuth-specific /auth/flow/oauth/providers?
+            #       (see oauth.Plugin.__oauth_providers())
+            # response |= await plugin.check(req)
+        response["available"] = response["enabled"]
+        return make_json_response(result=response)
+
+    @exposed_http("GET", "/auth/flow/{name}/{subpath:.+}", auth_required=False, allow_usc=False)
+    async def __flow_req_handler(self, req: Request) -> Response:
+        name = req.match_info["name"]
+        plugin = self.__auth.flow_managers.get(name)
+        if plugin is None:
+            raise HTTPNotFound(reason=f"Auth method \"{name}\" does not exist")
+        return await plugin.dispatch(req, None)
