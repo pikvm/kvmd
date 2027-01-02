@@ -76,7 +76,7 @@ def _wrap_exceptions() -> Generator[None]:
     except NbdDeviceError:
         raise
     except Exception as ex:
-        raise NbdDeviceError(tools.efmt(ex))
+        raise NbdDeviceError(ex)
 
 
 # =====

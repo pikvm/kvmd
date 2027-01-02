@@ -30,18 +30,15 @@ from .. import MsdOperationError
 
 # =====
 class MsdPermissionsError(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("MSD can't insert the image due to file permissions")
+    _DEFAULT_MSG = "MSD can't insert the image due to file permissions"
 
 
 class MsdImageTooSmallError(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("This image is to small to be a valid")
+    _DEFAULT_MSG = "This image is to small to be a valid"
 
 
 class MsdLockedError(MsdOperationError):
-    def __init__(self) -> None:
-        super().__init__("MSD is locked on IO operation")
+    _DEFAULT_MSG = "MSD is locked on IO operation"
 
 
 # =====

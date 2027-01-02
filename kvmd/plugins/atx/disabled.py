@@ -32,8 +32,7 @@ from . import BaseAtx
 
 # =====
 class AtxDisabledError(AtxOperationError):
-    def __init__(self) -> None:
-        super().__init__("ATX is disabled")
+    _DEFAULT_MSG = "ATX is disabled"
 
 
 # =====

@@ -89,18 +89,15 @@ from .api.redfish.msd import RedfishMsdApi
 
 # =====
 class StreamerQualityNotSupported(OperationError):
-    def __init__(self) -> None:
-        super().__init__("This streamer does not support quality settings")
+    _DEFAULT_MSG = "This streamer does not support quality settings"
 
 
 class StreamerResolutionNotSupported(OperationError):
-    def __init__(self) -> None:
-        super().__init__("This streamer does not support resolution settings")
+    _DEFAULT_MSG = "This streamer does not support resolution settings"
 
 
 class StreamerH264NotSupported(OperationError):
-    def __init__(self) -> None:
-        super().__init__("This streamer does not support H264")
+    _DEFAULT_MSG = "This streamer does not support H264"
 
 
 # =====

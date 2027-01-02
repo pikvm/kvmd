@@ -28,9 +28,11 @@ import contextlib
 from typing import IO
 from typing import Generator
 
+from .errors import BaseError
+
 
 # =====
-class EdidNoBlockError(Exception):
+class EdidNoBlockError(BaseError):
     pass
 
 

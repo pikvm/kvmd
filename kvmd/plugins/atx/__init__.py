@@ -22,6 +22,7 @@
 
 from typing import AsyncGenerator
 
+from ...errors import BaseError
 from ...errors import OperationError
 from ...errors import IsBusyError
 
@@ -30,7 +31,7 @@ from .. import get_plugin_class
 
 
 # =====
-class AtxError(Exception):
+class AtxError(BaseError):
     pass
 
 
@@ -39,8 +40,7 @@ class AtxOperationError(OperationError, AtxError):
 
 
 class AtxIsBusyError(IsBusyError, AtxError):
-    def __init__(self) -> None:
-        super().__init__("Performing another ATX operation, please try again later")
+    _DEFAULT_MSG = "Performing another ATX operation, please try again later"
 
 
 # =====

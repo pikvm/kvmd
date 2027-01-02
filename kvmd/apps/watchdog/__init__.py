@@ -26,6 +26,8 @@ import time
 
 from ...logging import get_logger
 
+from ...errors import BaseError
+
 from ...yamlconf import Section
 
 from ... import env
@@ -34,7 +36,7 @@ from .. import init
 
 
 # =====
-class RtcIsNotAvailableError(Exception):
+class RtcIsNotAvailableError(BaseError):
     pass
 
 

@@ -20,24 +20,14 @@
 # ========================================================================== #
 
 
-from .. import tools
-
+from ..errors import BaseError
 from ..errors import OperationError
 from ..errors import IsBusyError
 
 
 # =====
-class NbdError(Exception):
-    _DEFAULT_MSG = ""
-
-    def __init__(self, msg: str="", ex: (Exception | None)=None) -> None:
-        if not msg:
-            msg = self._DEFAULT_MSG
-        if ex:
-            if msg:
-                msg += ": "
-            msg += tools.efmt(ex)
-        super().__init__(msg)
+class NbdError(BaseError):
+    pass
 
 
 class NbdOperationError(NbdError, OperationError):

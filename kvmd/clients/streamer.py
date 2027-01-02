@@ -37,6 +37,8 @@ import ustreamer
 
 from PIL import Image as PilImage
 
+from ..errors import BaseError
+
 from .. import tools
 from .. import htclient
 
@@ -45,7 +47,7 @@ from . import BaseHttpClientSession
 
 
 # =====
-class StreamerError(Exception):
+class StreamerError(BaseError):
     pass
 
 
@@ -155,7 +157,7 @@ def _http_reading_handle_errors() -> Generator[None]:
     except Exception as ex:  # Тут бывают и ассерты, и KeyError, и прочая херня
         if isinstance(ex, StreamerTempError):
             raise
-        raise StreamerTempError(tools.efmt(ex))
+        raise StreamerTempError(ex)
 
 
 class HttpStreamerClient(BaseHttpClient, BaseStreamerClient):
@@ -228,9 +230,9 @@ def _memsink_reading_handle_errors() -> Generator[None]:
     except StreamerPermError:
         raise
     except FileNotFoundError as ex:
-        raise StreamerTempError(tools.efmt(ex))
+        raise StreamerTempError(ex)
     except Exception as ex:
-        raise StreamerPermError(tools.efmt(ex))
+        raise StreamerPermError(ex)
 
 
 class MemsinkStreamerClient(BaseStreamerClient):

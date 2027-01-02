@@ -24,6 +24,7 @@ from typing import Final
 from typing import Callable
 from typing import Any
 
+from ...errors import BaseError
 from ...errors import OperationError
 
 from ...yamlconf import Section
@@ -35,7 +36,7 @@ from .. import get_plugin_class
 
 
 # =====
-class GpioError(Exception):
+class GpioError(BaseError):
     pass
 
 
@@ -44,8 +45,7 @@ class GpioOperationError(OperationError, GpioError):
 
 
 class GpioDriverOfflineError(GpioOperationError):
-    def __init__(self, driver: "BaseUserGpioDriver") -> None:
-        super().__init__(f"GPIO driver {driver} is offline")
+    _DEFAULT_MSG = "GPIO driver is offline"
 
 
 # =====

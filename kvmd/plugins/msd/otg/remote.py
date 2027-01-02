@@ -29,8 +29,6 @@ from typing import Any
 
 import aiohttp
 
-from .... import tools
-
 from ....clients.nbd import NbdClient
 from ....nbd.types import NbdImage
 from ....nbd.types import NbdState
@@ -105,7 +103,7 @@ class Nbd:
         try:
             yield
         except (aiohttp.ClientError, NbdError) as ex:
-            raise MsdRemoteError(tools.efmt(ex))
+            raise MsdRemoteError(ex)
 
     async def poll_for_changes(self) -> AsyncGenerator[None]:
         try:
